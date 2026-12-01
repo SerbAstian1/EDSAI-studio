@@ -43,6 +43,7 @@ import {
   type Deliverable, type Milestone, type Invoice, type Message, type Feedback,
   type SupportNote, type DepartmentOverride,
   scopeFromOverrides,
+  type PortalAccount,
 } from '@edsai/engine';
 import {
   Forbidden, mintPortalAccessCode, mintSessionToken, digestToken, hashPassword,
@@ -117,6 +118,10 @@ export interface ApiOptions {
   figma?: FigmaOptions;
   /** Injectable for deterministic tests. */
   signInAttempts?: SignInAttempts;
+  /** Optional Resend-compatible email delivery, configured only on the server. */
+  email?: { apiKey: string; from: string };
+  /** Canonical public origin used in client invitation and reset links. */
+  publicUrl?: string;
 }
 
 /** How long a session lasts before it has to be renewed by signing in again. */
@@ -220,6 +225,8 @@ export class ApiServer {
   private readonly disableAuth: boolean;
   private readonly signInAllow: readonly string[];
   private readonly signInAttempts: SignInAttempts;
+  private readonly email: ApiOptions['email'];
+  private readonly publicUrl: string | undefined;
   private devOwnerId?: string;
   /**
    * Set once, only when `disableAuth` had to create the owner account itself
@@ -246,6 +253,8 @@ export class ApiServer {
       .map((email) => email.trim().toLowerCase())
       .filter(Boolean))];
     this.signInAttempts = options.signInAttempts ?? new SignInAttempts();
+    this.email = options.email;
+    this.publicUrl = options.publicUrl?.replace(/\/$/, '');
     this.figma = new FigmaService(this.store, options.figma ?? {});
     this.routes = this.buildRoutes();
   }
@@ -368,6 +377,20 @@ export class ApiServer {
               });
             }
             return;
+          }
+          if (principal.kind === 'portal') {
+            const client = this.store.getClient(principal.clientId);
+            const portalAccount = this.store.getPortalAccount(principal.userId);
+            // Password accounts require an active client record. Legacy
+            // one-time portal sessions predate the status field and retain
+            // their existing scoped behavior.
+            if (portalAccount && (!client || client.status !== 'active')) {
+              const token = readSessionCookie(req.headers.cookie);
+              if (token) this.store.deleteSession(digestToken(token));
+              res.setHeader('Set-Cookie', serializeLogout({ secure: !this.insecureCookies }));
+              send(res, 403, { error: 'account_inactive', message: 'This client workspace is not active.' });
+              return;
+            }
           }
           context.principal = principal;
           const scoped = new ScopedStore(this.store, principal);
@@ -676,9 +699,10 @@ export class ApiServer {
     const session = this.store.getSession(digestToken(token));
     if (!session) return undefined;
 
-    return session.kind === 'studio'
-      ? { kind: 'studio', userId: session.userId, role: session.role }
-      : {
+    if (session.kind === 'studio') return { kind: 'studio', userId: session.userId, role: session.role };
+    const account = this.store.getPortalAccount(session.userId);
+    if (account && (account.status !== 'active' || account.clientId !== session.clientId)) return undefined;
+    return {
         kind: 'portal',
         userId: session.userId,
         clientId: session.clientId ?? '',
@@ -739,6 +763,41 @@ export class ApiServer {
       error: 'too_many_attempts', message: 'Too many sign-in attempts. Try again later.',
     });
     return true;
+  }
+
+  private audit(action: string, actorId: string, actorKind: 'owner' | 'client' | 'system',
+    subjectId: string, clientId?: string, details: Record<string, string> = {}): void {
+    this.store.saveAuditEvent({ id: newId('audit'), actorId, actorKind, action, subjectId,
+      ...(clientId ? { clientId } : {}), createdAt: new Date().toISOString(), details });
+  }
+
+  private async deliverClientEmail(input: { req: IncomingMessage; to: string; name: string;
+    token: string; purpose: 'setup' | 'reset' }): Promise<boolean> {
+    if (!this.email) return false;
+    const candidate = this.publicUrl ?? this.selfOrigins(input.req)[0];
+    if (!candidate) return false;
+    let origin: string;
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol !== 'https:') return false;
+      origin = parsed.origin;
+    } catch { return false; }
+    const link = `${origin}/#/client-setup/${input.token}`;
+    const setup = input.purpose === 'setup';
+    const text = setup
+      ? `Hello ${input.name},\n\nSet up your EDSAI Studio client workspace: ${link}\n\nThis one-time link expires in 7 days.`
+      : `Hello ${input.name},\n\nReset your EDSAI Studio workspace password: ${link}\n\nThis one-time link expires in 1 hour.`;
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${this.email.apiKey}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ from: this.email.from, to: [input.to],
+          subject: setup ? 'Set up your EDSAI Studio workspace' : 'Reset your EDSAI Studio password', text }),
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
   }
 
   /* ------------------------------------------------------------------ routes */
@@ -836,6 +895,114 @@ export class ApiServer {
       },
 
       {
+        method: 'POST', pattern: /^\/api\/access-requests$/, auth: 'public',
+        run: ({ req, res, body }) => {
+          const requestKey = `access-request:${this.signInAttemptKey(req)}`;
+          if (this.rejectBlockedSignIn(res, requestKey)) return;
+          const input = body as { name?: string; email?: string; company?: string; phone?: string };
+          const name = typeof input?.name === 'string' ? input.name.trim() : '';
+          const email = typeof input?.email === 'string' ? input.email.trim().toLowerCase() : '';
+          const company = typeof input?.company === 'string' ? input.company.trim() : '';
+          const phone = typeof input?.phone === 'string' ? input.phone.trim() : '';
+          if (name.length < 2 || name.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+            || email.length > 254 || company.length < 2 || company.length > 160
+            || phone.length > 40) {
+            send(res, 400, { error: 'bad_request', message: 'Enter a name, valid email, and company.' });
+            return;
+          }
+          // Always return the same status and message: this public form must not
+          // disclose whether an email already has studio access.
+          const existing = this.store.listAccessRequests().find((request) =>
+            request.email === email && request.status === 'pending');
+          if (!existing && !this.store.getUserByEmail(email)) {
+            const request = {
+              id: newId('access'), name, email, company,
+              ...(phone ? { phone } : {}),
+              status: 'pending' as const, createdAt: new Date().toISOString(),
+            };
+            try {
+              this.store.saveAccessRequest(request);
+            } catch (error) {
+              // A concurrent duplicate hits the partial unique index; preserve
+              // the same neutral response while letting storage failures surface.
+              if (!(error instanceof Error)
+                || (!error.message.includes('one_pending_access_request_per_email')
+                  && !error.message.includes('client_access_requests.email'))) throw error;
+            }
+          }
+          this.signInAttempts.fail(requestKey);
+          send(res, 202, { message: 'Your request is under review. We will share next steps if access is approved.' });
+        },
+      },
+      {
+        method: 'GET', pattern: /^\/api\/access-requests$/,
+        run: ({ res, principal }) => {
+          if (principal?.kind !== 'studio' || principal.role !== 'owner') {
+            send(res, 403, { error: 'forbidden', message: 'Only the owner can review access requests.' });
+            return;
+          }
+          send(res, 200, { requests: this.store.listAccessRequests() });
+        },
+      },
+      {
+        method: 'POST', pattern: /^\/api\/access-requests\/(?<id>[\w-]+)\/(?<decision>approve|reject)$/,
+        run: async ({ req, res, params, body, principal, scoped }) => {
+          if (principal?.kind !== 'studio' || principal.role !== 'owner' || !scoped) {
+            send(res, 403, { error: 'forbidden', message: 'Only the owner can decide access requests.' });
+            return;
+          }
+          const request = this.store.getAccessRequest(params['id'] ?? '');
+          if (!request) { send(res, 404, { error: 'not_found', message: 'No such access request.' }); return; }
+          if (request.status !== 'pending') {
+            send(res, 409, { error: 'already_decided', message: 'This request has already been decided.' });
+            return;
+          }
+          const decidedAt = new Date().toISOString();
+          if (params['decision'] === 'reject') {
+            const rawNote = (body as { note?: unknown } | undefined)?.note;
+            const note = typeof rawNote === 'string' ? rawNote.trim().slice(0, 500) : '';
+            this.store.saveAccessRequest({ ...request, status: 'rejected', decidedAt,
+              ...(note ? { decisionNote: note } : {}) });
+            this.audit('client-access.rejected', principal.userId, 'owner', request.id,
+              undefined, note ? { note } : {});
+            send(res, 200, { status: 'rejected' });
+            return;
+          }
+          if (this.store.getUserByEmail(request.email) || this.store.getPortalAccountByEmail(request.email)) {
+            send(res, 409, { error: 'account_exists', message: 'An account already uses this email.' });
+            return;
+          }
+          const now = decidedAt;
+          let slug = slugify(request.company) || 'client';
+          while (this.store.getClientBySlug(slug)) slug = `${slug.slice(0, 56)}-${Math.random().toString(36).slice(2, 7)}`;
+          const client = { id: newId('client'), name: request.company, slug,
+            status: 'active' as const, createdAt: now, updatedAt: now };
+          scoped.saveClient(client);
+          const contactId = newId('contact');
+          scoped.saveContact({ id: contactId, clientId: client.id, name: request.name,
+            email: request.email, ...(request.phone ? { phone: request.phone } : {}),
+            decisionMaker: true, createdAt: now });
+          const account: PortalAccount = { id: newId('portal-user'), clientId: client.id,
+            name: request.name, email: request.email, status: 'invited',
+            createdAt: now, updatedAt: now };
+          this.store.savePortalAccount(account);
+          const setup = mintSessionToken();
+          const expires = new Date(Date.now() + 7 * 86_400_000).toISOString();
+          this.store.savePortalInvitation({ digest: setup.digest, accountId: account.id,
+            purpose: 'setup', createdAt: now, expiresAt: expires });
+          this.store.saveAccessRequest({ ...request, status: 'approved', decidedAt, clientId: client.id });
+          this.audit('client-access.approved', principal.userId, 'owner', request.id, client.id);
+          this.audit('portal-invitation.created', principal.userId, 'owner', account.id, client.id,
+            { purpose: 'setup' });
+          const sent = await this.deliverClientEmail({ req, to: account.email, name: account.name,
+            token: setup.token, purpose: 'setup' });
+          send(res, 201, { status: 'approved', client: { id: client.id, name: client.name },
+            account: { id: account.id, email: account.email, status: account.status },
+            invitation: { token: setup.token, expiresAt: expires,
+              path: `/#/client-setup/${setup.token}`, deliveredByEmail: sent } });
+        },
+      },
+      {
         method: 'POST', pattern: /^\/api\/session$/, auth: 'public',
         run: async ({ req, res, body }) => {
           const input = body as { email?: string; password?: string };
@@ -860,12 +1027,161 @@ export class ApiServer {
 
           if (!allowed || !ok || !user) {
             this.rejectSignIn(res, attemptKey);
+            this.audit('auth.sign-in.failed', 'anonymous', 'system', 'studio-account');
             return;
           }
 
           this.signInAttempts.succeed(attemptKey);
+          this.audit('auth.sign-in.succeeded', user.id, 'owner', user.id);
           this.issueSession(res, { userId: user.id, kind: 'studio', role: user.role });
           send(res, 200, { id: user.id, name: user.name, email: user.email, role: user.role });
+        },
+      },
+
+      {
+        method: 'POST', pattern: /^\/api\/client\/session$/, auth: 'public',
+        run: async ({ req, res, body }) => {
+          const input = body as { email?: unknown; password?: unknown };
+          const email = typeof input?.email === 'string' ? input.email.trim().toLowerCase() : '';
+          const password = typeof input?.password === 'string' ? input.password : '';
+          const attemptKey = `portal:${this.signInAttemptKey(req)}`;
+          if (this.rejectBlockedSignIn(res, attemptKey)) return;
+          const account = email ? this.store.getPortalAccountByEmail(email) : undefined;
+          const credential = account?.passwordSalt && account.passwordHash
+            ? { salt: account.passwordSalt, hash: account.passwordHash } : undefined;
+          const ok = await verifyAgainstAccount(password, credential);
+          const client = account ? this.store.getClient(account.clientId) : undefined;
+          if (!account || account.status !== 'active' || !client || client.status !== 'active' || !ok) {
+            this.rejectSignIn(res, attemptKey);
+            this.audit('auth.client-sign-in.failed', 'anonymous', 'system', account?.id ?? 'unknown',
+              account?.clientId);
+            return;
+          }
+          this.signInAttempts.succeed(attemptKey);
+          const updated = { ...account, lastSignInAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+          this.store.savePortalAccount(updated);
+          this.audit('auth.client-sign-in.succeeded', account.id, 'client', account.id, account.clientId);
+          this.issueSession(res, { userId: account.id, kind: 'portal', role: 'viewer', clientId: account.clientId });
+          send(res, 200, {
+            principal: { userId: account.id, kind: 'portal', role: 'viewer', clientId: account.clientId },
+            client: { id: client.id, name: client.name }, user: { name: account.name, email: account.email },
+          });
+        },
+      },
+      {
+        method: 'GET', pattern: /^\/api\/client-invitations\/(?<token>[\w-]+)$/,
+        auth: 'public',
+        run: ({ res, params }) => {
+          const invitation = this.store.getPortalInvitation(digestToken(params['token'] ?? ''));
+          const account = invitation ? this.store.getPortalAccount(invitation.accountId) : undefined;
+          if (!invitation || !account || this.store.getClient(account.clientId)?.status !== 'active'
+            || (invitation.purpose === 'setup' && account.status !== 'invited')
+            || (invitation.purpose === 'reset' && account.status !== 'active')) {
+            send(res, 404, { error: 'invalid_invitation', message: 'This setup link has expired or was used.' });
+            return;
+          }
+          send(res, 200, { purpose: invitation.purpose, expiresAt: invitation.expiresAt,
+            email: account.email });
+        },
+      },
+      {
+        method: 'POST', pattern: /^\/api\/client-invitations\/(?<token>[\w-]+)\/accept$/, auth: 'public',
+        run: async ({ res, params, body }) => {
+          const input = body as { password?: unknown };
+          const password = typeof input?.password === 'string' ? input.password : '';
+          if (password.length < 12 || password.length > 256) {
+            send(res, 400, { error: 'weak_password', message: 'Use a password between 12 and 256 characters.' });
+            return;
+          }
+          const digest = digestToken(params['token'] ?? '');
+          const invitation = this.store.getPortalInvitation(digest);
+          const account = invitation ? this.store.getPortalAccount(invitation.accountId) : undefined;
+          if (!invitation || !account || this.store.getClient(account.clientId)?.status !== 'active'
+            || (invitation.purpose === 'setup' && account.status !== 'invited')
+            || (invitation.purpose === 'reset' && account.status !== 'active')) {
+            send(res, 401, { error: 'invalid_invitation', message: 'This invitation has expired or was already used.' });
+            return;
+          }
+          const consumed = this.store.consumePortalInvitation(digest);
+          if (!consumed) {
+            send(res, 401, { error: 'invalid_invitation', message: 'This invitation has expired or was already used.' });
+            return;
+          }
+          const record = await hashPassword(password);
+          const updated = { ...account, passwordSalt: record.salt, passwordHash: record.hash,
+            status: 'active' as const, updatedAt: new Date().toISOString() };
+          this.store.savePortalAccount(updated);
+          if (invitation.purpose === 'reset') this.store.deleteSessionsForUser(account.id);
+          this.audit(invitation.purpose === 'setup' ? 'portal-account.activated' : 'auth.password.reset',
+            account.id, 'client', account.id, account.clientId);
+          this.issueSession(res, { userId: account.id, kind: 'portal', role: 'viewer', clientId: account.clientId });
+          send(res, 200, { client: { id: this.store.getClient(account.clientId)?.id,
+            name: this.store.getClient(account.clientId)?.name }, user: { name: account.name, email: account.email } });
+        },
+      },
+      {
+        method: 'POST', pattern: /^\/api\/client\/password\/forgot$/, auth: 'public',
+        run: async ({ req, res, body }) => {
+          const requestKey = `password-reset:${this.signInAttemptKey(req)}`;
+          const blocked = this.signInAttempts.check(requestKey);
+          if (blocked) {
+            send(res, 202, { message: 'If the account is eligible, password reset instructions will be sent.' });
+            return;
+          }
+          const email = typeof (body as { email?: unknown })?.email === 'string'
+            ? String((body as { email: string }).email).trim().toLowerCase() : '';
+          const account = email ? this.store.getPortalAccountByEmail(email) : undefined;
+          if (account?.status === 'active' && this.email) {
+            const invitationToken = mintSessionToken();
+            const now = new Date();
+            const expires = new Date(now.getTime() + 60 * 60_000).toISOString();
+            this.store.savePortalInvitation({ digest: invitationToken.digest, accountId: account.id,
+              purpose: 'reset', createdAt: now.toISOString(), expiresAt: expires });
+            this.audit('auth.password-reset.created', account.id, 'system', account.id, account.clientId);
+            await this.deliverClientEmail({ req, to: account.email, name: account.name,
+              token: invitationToken.token, purpose: 'reset' });
+          }
+          this.signInAttempts.fail(requestKey);
+          send(res, 202, { message: 'If the account is eligible, password reset instructions will be sent.' });
+        },
+      },
+
+      {
+        method: 'PATCH', pattern: /^\/api\/client\/profile$/,
+        run: ({ res, body, principal }) => {
+          if (principal?.kind !== 'portal') { send(res, 401, { error: 'unauthenticated', message: 'Sign in first.' }); return; }
+          const account = this.store.getPortalAccount(principal.userId);
+          const rawName = (body as { name?: unknown } | undefined)?.name;
+          const name = typeof rawName === 'string' ? rawName.trim() : '';
+          if (!account || name.length < 2 || name.length > 120) {
+            send(res, 400, { error: 'bad_request', message: 'Enter a name between 2 and 120 characters.' }); return;
+          }
+          this.store.savePortalAccount({ ...account, name, updatedAt: new Date().toISOString() });
+          this.audit('portal-account.profile-updated', account.id, 'client', account.id, account.clientId);
+          send(res, 200, { name, email: account.email });
+        },
+      },
+      {
+        method: 'PATCH', pattern: /^\/api\/client\/session$/,
+        run: async ({ res, body, principal }) => {
+          if (principal?.kind !== 'portal') { send(res, 401, { error: 'unauthenticated', message: 'Sign in first.' }); return; }
+          const account = this.store.getPortalAccount(principal.userId);
+          const input = body as { currentPassword?: unknown; newPassword?: unknown };
+          if (!account?.passwordSalt || !account.passwordHash) {
+            send(res, 404, { error: 'not_found', message: 'No client credential is attached to this session.' }); return;
+          }
+          const ok = await verifyAgainstAccount(typeof input?.currentPassword === 'string' ? input.currentPassword : '',
+            { salt: account.passwordSalt, hash: account.passwordHash });
+          if (!ok) { send(res, 401, { error: 'bad_credentials', message: 'That is not your current password.' }); return; }
+          let record: { salt: string; hash: string };
+          try { record = await hashPassword(typeof input?.newPassword === 'string' ? input.newPassword : ''); }
+          catch { send(res, 400, { error: 'weak_password', message: 'Use a password of at least 12 characters.' }); return; }
+          this.store.savePortalAccount({ ...account, passwordSalt: record.salt, passwordHash: record.hash,
+            updatedAt: new Date().toISOString() });
+          this.store.deleteSessionsForUser(account.id);
+          this.audit('auth.password.changed', account.id, 'client', account.id, account.clientId);
+          res.setHeader('Set-Cookie', serializeLogout({ secure: !this.insecureCookies }));
+          send(res, 200, { ok: true });
         },
       },
 
@@ -876,11 +1192,13 @@ export class ApiServer {
           // carries neither, on purpose, so callers with a wider scope cannot
           // learn a user's name from theirs. This lookup is scoped to the
           // caller's own id and answers who is asking, not who else exists.
-          const user = principal?.kind === 'studio'
-            ? this.store.getUserById(principal.userId) : undefined;
+          const studioUser = principal?.kind === 'studio' ? this.store.getUserById(principal.userId) : undefined;
+          const portalUser = principal?.kind === 'portal' ? this.store.getPortalAccount(principal.userId) : undefined;
           send(res, 200, {
             principal,
-            ...(user ? { user: { name: user.name, email: user.email } } : {}),
+            ...((studioUser ?? portalUser) ? {
+              user: { name: (studioUser ?? portalUser)?.name, email: (studioUser ?? portalUser)?.email },
+            } : {}),
           });
         },
       },
@@ -1605,6 +1923,163 @@ export class ApiServer {
           }
           scoped.deleteComparator(existing.id);
           send(res, 200, { removed: existing.name });
+        },
+      },
+
+      /* --------------------------------------------------- client credentials */
+      {
+        method: 'GET', pattern: /^\/api\/admin\/summary$/,
+        run: ({ res, principal }) => {
+          if (principal?.kind !== 'studio' || principal.role !== 'owner') {
+            send(res, 403, { error: 'forbidden', message: 'Only the owner can view administration metrics.' }); return;
+          }
+          const clients = this.store.listClients();
+          const projects = this.store.listProjects();
+          const accounts = clients.flatMap((client) => this.store.listPortalAccounts(client.id));
+          const recentProjects = [...projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+            .slice(0, 5).map((project) => ({ ...project,
+              clientName: this.store.getClient(project.clientId)?.name ?? 'Client' }));
+          send(res, 200, {
+            totalClients: clients.length,
+            activeClients: clients.filter((client) => client.status === 'active').length,
+            pendingRequests: this.store.listAccessRequests('pending').length,
+            suspendedAccounts: accounts.filter((account) => account.status === 'suspended').length,
+            activeProjects: projects.filter((project) => project.phase !== 'complete').length,
+            recentProjects,
+          });
+        },
+      },
+      {
+        method: 'GET', pattern: /^\/api\/clients\/(?<clientId>[\w-]+)\/accounts$/,
+        run: ({ res, params, principal, scoped }) => {
+          const clientId = params['clientId'] ?? '';
+          if (principal?.kind !== 'studio' || principal.role !== 'owner'
+            || !scoped?.getClient(clientId)) {
+            send(res, 404, { error: 'not_found', message: 'No client accounts are visible here.' });
+            return;
+          }
+          send(res, 200, { accounts: this.store.listPortalAccounts(clientId).map(({ passwordHash: _hash,
+            passwordSalt: _salt, ...account }) => account) });
+        },
+      },
+      {
+        method: 'POST', pattern: /^\/api\/clients\/(?<clientId>[\w-]+)\/accounts$/,
+        run: async ({ req, res, params, body, principal, scoped }) => {
+          const clientId = params['clientId'] ?? '';
+          const client = scoped?.getClient(clientId);
+          if (principal?.kind !== 'studio' || principal.role !== 'owner' || !client) {
+            send(res, 404, { error: 'not_found', message: 'No such client for this session.' }); return;
+          }
+          const input = body as { name?: unknown; email?: unknown };
+          const name = typeof input?.name === 'string' ? input.name.trim() : '';
+          const email = typeof input?.email === 'string' ? input.email.trim().toLowerCase() : '';
+          if (name.length < 2 || name.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+            || email.length > 254) {
+            send(res, 400, { error: 'bad_request', message: 'Enter a name and valid email address.' }); return;
+          }
+          if (this.store.getUserByEmail(email) || this.store.getPortalAccountByEmail(email)) {
+            send(res, 409, { error: 'account_exists', message: 'An account already uses this email.' }); return;
+          }
+          const now = new Date().toISOString();
+          const account: PortalAccount = { id: newId('portal-user'), clientId,
+            name, email, status: 'invited', createdAt: now, updatedAt: now };
+          this.store.savePortalAccount(account);
+          const contactExists = this.store.listContacts(clientId).some((contact) => contact.email?.toLowerCase() === email);
+          if (!contactExists) scoped?.saveContact({ id: newId('contact'), clientId, name, email,
+            decisionMaker: false, createdAt: now });
+          const issued = mintSessionToken();
+          const expiresAt = new Date(Date.now() + 7 * 86_400_000).toISOString();
+          this.store.savePortalInvitation({ digest: issued.digest, accountId: account.id,
+            purpose: 'setup', createdAt: now, expiresAt });
+          this.audit('portal-invitation.created', principal.userId, 'owner', account.id, clientId,
+            { purpose: 'setup' });
+          const deliveredByEmail = await this.deliverClientEmail({ req, to: email, name,
+            token: issued.token, purpose: 'setup' });
+          send(res, 201, { account: { id: account.id, clientId, name, email, status: account.status },
+            invitation: { token: issued.token, expiresAt, deliveredByEmail,
+              path: `/#/client-setup/${issued.token}` } });
+        },
+      },
+      {
+        method: 'PATCH', pattern: /^\/api\/client-accounts\/(?<accountId>[\w-]+)$/,
+        run: ({ res, params, body, principal, scoped }) => {
+          const account = this.store.getPortalAccount(params['accountId'] ?? '');
+          if (principal?.kind !== 'studio' || principal.role !== 'owner' || !account
+            || !scoped?.getClient(account.clientId)) {
+            send(res, 404, { error: 'not_found', message: 'No client account for this session.' }); return;
+          }
+          const requestedStatus = (body as { status?: unknown } | undefined)?.status;
+          if (requestedStatus !== 'active' && requestedStatus !== 'suspended' && requestedStatus !== 'disabled') {
+            send(res, 400, { error: 'bad_request', message: 'Choose active, suspended, or disabled.' }); return;
+          }
+          const status: PortalAccount['status'] = requestedStatus;
+          if (status === 'active' && (!account.passwordHash || account.status === 'invited')) {
+            send(res, 409, { error: 'not_activated', message: 'The client must finish account setup first.' }); return;
+          }
+          const updated = { ...account, status, updatedAt: new Date().toISOString() };
+          this.store.savePortalAccount(updated);
+          if (status !== 'active') {
+            this.store.deleteSessionsForUser(account.id);
+            this.store.deletePortalInvitations(account.id);
+          }
+          this.audit(`portal-account.${status}`, principal.userId, 'owner', account.id, account.clientId);
+          const { passwordHash: _hash, passwordSalt: _salt, ...safe } = updated;
+          send(res, 200, { account: safe });
+        },
+      },
+      {
+        method: 'POST', pattern: /^\/api\/client-accounts\/(?<accountId>[\w-]+)\/invitation$/,
+        run: async ({ req, res, params, principal, scoped }) => {
+          const account = this.store.getPortalAccount(params['accountId'] ?? '');
+          if (principal?.kind !== 'studio' || principal.role !== 'owner' || !account
+            || !scoped?.getClient(account.clientId)) {
+            send(res, 404, { error: 'not_found', message: 'No client account for this session.' }); return;
+          }
+          if (account.status !== 'active' && account.status !== 'invited') {
+            send(res, 409, { error: 'account_inactive', message: 'Reactivate the account before issuing an invitation.' }); return;
+          }
+          const purpose = account.status === 'invited' ? 'setup' as const : 'reset' as const;
+          const issued = mintSessionToken();
+          const now = new Date();
+          const expiresAt = new Date(now.getTime() + (purpose === 'setup' ? 7 * 86_400_000 : 60 * 60_000)).toISOString();
+          this.store.deletePortalInvitations(account.id);
+          this.store.savePortalInvitation({ digest: issued.digest, accountId: account.id,
+            purpose, createdAt: now.toISOString(), expiresAt });
+          this.audit('portal-invitation.created', principal.userId, 'owner', account.id, account.clientId,
+            { purpose });
+          const deliveredByEmail = await this.deliverClientEmail({ req, to: account.email,
+            name: account.name, token: issued.token, purpose });
+          send(res, 201, { invitation: { token: issued.token, expiresAt, deliveredByEmail,
+            path: `/#/client-setup/${issued.token}` } });
+        },
+      },
+      {
+        method: 'DELETE', pattern: /^\/api\/client-accounts\/(?<accountId>[\w-]+)\/sessions$/,
+        run: ({ res, params, principal, scoped }) => {
+          const account = this.store.getPortalAccount(params['accountId'] ?? '');
+          if (principal?.kind !== 'studio' || principal.role !== 'owner' || !account
+            || !scoped?.getClient(account.clientId)) {
+            send(res, 404, { error: 'not_found', message: 'No client account for this session.' }); return;
+          }
+          const revoked = this.store.deleteSessionsForUser(account.id);
+          this.audit('auth.sessions.revoked', principal.userId, 'owner', account.id, account.clientId,
+            { count: String(revoked) });
+          send(res, 200, { revoked });
+        },
+      },
+      {
+        method: 'GET', pattern: /^\/api\/audit-events$/,
+        run: ({ res, url, principal, scoped }) => {
+          if (!principal || !scoped) { send(res, 401, { error: 'unauthenticated', message: 'Sign in first.' }); return; }
+          if (principal.kind === 'studio') {
+            if (principal.role !== 'owner') { send(res, 403, { error: 'forbidden', message: 'Only the owner can view the audit trail.' }); return; }
+            const clientId = url.searchParams.get('clientId') ?? undefined;
+            if (clientId && !scoped.getClient(clientId)) { send(res, 404, { error: 'not_found', message: 'No such client.' }); return; }
+            send(res, 200, { events: this.store.listAuditEvents(clientId) });
+            return;
+          }
+          send(res, 200, { events: this.store.listAuditEvents(principal.clientId)
+            .filter((event) => event.actorKind === 'client' && event.actorId === principal.userId) });
         },
       },
 
@@ -4627,7 +5102,7 @@ on ${escapeHtml(contract.signedAt.slice(0, 10))}.</p>`
        */
       {
         method: 'PATCH', pattern: /^\/api\/clients\/(?<clientId>[\w-]+)$/,
-        run: ({ res, params, body, scoped }) => {
+        run: ({ res, params, body, scoped, principal }) => {
           if (!scoped) return;
           const existing = scoped.getClient(params['clientId'] ?? '');
           if (!existing) {
@@ -4639,6 +5114,11 @@ on ${escapeHtml(contract.signedAt.slice(0, 10))}.</p>`
           const input = body as { name?: string; website?: string; industry?: string;
             location?: string; notes?: string; slackUrl?: string; meetUrl?: string;
             status?: string };
+          if (input?.status !== undefined
+            && (principal?.kind !== 'studio' || principal.role !== 'owner')) {
+            send(res, 403, { error: 'forbidden', message: 'Only the owner can change a client account status.' });
+            return;
+          }
           if (input?.name !== undefined && input.name.trim() === '') {
             send(res, 400, { error: 'bad_request', message: 'A client needs a name.' });
             return;
@@ -4656,6 +5136,14 @@ on ${escapeHtml(contract.signedAt.slice(0, 10))}.</p>`
             updatedAt: new Date().toISOString(),
           };
           scoped.saveClient(client);
+          if (client.status !== 'active') {
+            for (const account of this.store.listPortalAccounts(client.id)) {
+              this.store.deleteSessionsForUser(account.id);
+              this.store.deletePortalInvitations(account.id);
+            }
+          }
+          if (existing.status !== client.status) this.audit(`client.status.${client.status}`,
+            principal?.userId ?? 'unknown', principal?.kind === 'portal' ? 'client' : 'owner', client.id, client.id);
           send(res, 200, client);
         },
       },
@@ -4789,7 +5277,7 @@ on ${escapeHtml(contract.signedAt.slice(0, 10))}.</p>`
 
       {
         method: 'POST', pattern: /^\/api\/clients\/(?<clientId>[\w-]+)\/projects$/,
-        run: ({ res, params, body, scoped }) => {
+        run: ({ res, params, body, scoped, principal }) => {
           if (!scoped) return;
           const clientId = params['clientId'] ?? '';
           if (!scoped.getClient(clientId)) {
@@ -4816,13 +5304,16 @@ on ${escapeHtml(contract.signedAt.slice(0, 10))}.</p>`
             updatedAt: now,
           };
           scoped.saveProject(project);
+          this.audit('project.created', principal?.userId ?? 'unknown',
+            principal?.kind === 'studio' && principal.role === 'owner' ? 'owner' : 'system',
+            project.id, clientId);
           send(res, 201, project);
         },
       },
 
       {
         method: 'PATCH', pattern: /^\/api\/projects\/(?<id>[\w-]+)$/,
-        run: ({ res, params, body, scoped }) => {
+        run: ({ res, params, body, scoped, principal }) => {
           if (!scoped) return;
           const existing = scoped.getProject(params['id'] ?? '');
           if (!existing) {
@@ -4848,6 +5339,9 @@ on ${escapeHtml(contract.signedAt.slice(0, 10))}.</p>`
             updatedAt: new Date().toISOString(),
           };
           scoped.saveProject(project);
+          this.audit('project.updated', principal?.userId ?? 'unknown',
+            principal?.kind === 'studio' && principal.role === 'owner' ? 'owner' : 'system',
+            project.id, project.clientId);
           send(res, 200, project);
         },
       },
@@ -4855,7 +5349,7 @@ on ${escapeHtml(contract.signedAt.slice(0, 10))}.</p>`
       /** Delete the project and every inactive run underneath it. */
       {
         method: 'DELETE', pattern: /^\/api\/projects\/(?<id>[\w-]+)$/,
-        run: ({ res, params, scoped }) => {
+        run: ({ res, params, scoped, principal }) => {
           if (!scoped) return;
           const id = params['id'] ?? '';
           const existing = scoped.getProject(id);
@@ -4875,6 +5369,9 @@ on ${escapeHtml(contract.signedAt.slice(0, 10))}.</p>`
             return;
           }
           scoped.deleteProject(id);
+          this.audit('project.deleted', principal?.userId ?? 'unknown',
+            principal?.kind === 'studio' && principal.role === 'owner' ? 'owner' : 'system',
+            id, existing.clientId);
           for (const run of projectRuns) this.events.forget(run.id);
           send(res, 200, { removed: id, removedRuns: projectRuns.map((run) => run.id) });
         },

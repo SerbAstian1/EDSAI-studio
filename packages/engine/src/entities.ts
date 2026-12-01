@@ -126,6 +126,20 @@ export const StudioUser = z.object({
 });
 export type StudioUser = z.infer<typeof StudioUser>;
 
+export const ClientAccessRequest = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  email: z.string().email(),
+  company: z.string().min(1),
+  phone: z.string().optional(),
+  status: z.enum(['pending', 'approved', 'rejected']),
+  createdAt: z.string(),
+  decidedAt: z.string().optional(),
+  decisionNote: z.string().optional(),
+  clientId: z.string().optional(),
+});
+export type ClientAccessRequest = z.infer<typeof ClientAccessRequest>;
+
 export const Session = z.object({
   /** SHA-256 of the token. The token itself is never stored. */
   digest: z.string().length(64),

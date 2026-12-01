@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactElement } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactElement } from 'react';
 import { flushSync } from 'react-dom';
 import {
   MutationCache, QueryCache, QueryClient, QueryClientProvider, useMutation, useQueryClient,
@@ -58,6 +58,8 @@ const LOADERS = {
   runs: () => import('./screens/Runs.js'),
   onboard: () => import('./screens/Onboard.js'),
   clientPortal: () => import('./portal/PortalApp.js'),
+  clientWorkspace: () => import('./portal/ClientWorkspaceApp.js'),
+  clientSetup: () => import('./portal/ClientSetup.js').then((module) => ({ default: module.ClientSetup })),
   clients: () => import('./screens/Clients.js'),
   client: () => import('./screens/ClientDetail.js'),
   projects: () => import('./screens/Projects.js'),
@@ -76,7 +78,7 @@ const LOADERS = {
   support: () => import('./screens/Support.js'),
   planned: () => import('./screens/Planned.js'),
   notFound: () => import('./screens/NotFound.js'),
-} satisfies Partial<Record<Screen, () => Promise<unknown>>>;
+} satisfies Partial<Record<Screen, () => Promise<{ default: ComponentType<any> }>>>;
 
 const NewRun = lazy(LOADERS.intake);
 const RunView = lazy(LOADERS.run);
@@ -87,6 +89,8 @@ const Finalize = lazy(LOADERS.finalize);
 const Runs = lazy(LOADERS.runs);
 const Onboard = lazy(LOADERS.onboard);
 const ClientPortalApp = lazy(LOADERS.clientPortal);
+const ClientWorkspaceApp = lazy(LOADERS.clientWorkspace);
+const ClientSetup = lazy(LOADERS.clientSetup);
 const Clients = lazy(LOADERS.clients);
 const ClientDetail = lazy(LOADERS.client);
 const Projects = lazy(LOADERS.projects);
@@ -111,7 +115,7 @@ export type Screen =
   | 'runs' | 'brands' | 'brandHubs' | 'portals' | 'assets' | 'activity' | 'acquisition'
   | 'calendar' | 'settings' | 'support' | 'planned'
   | 'clients' | 'client' | 'onboard' | 'projects' | 'discovery' | 'templates' | 'campaigns'
-  | 'processBuilder' | 'clientPortal' | 'notFound';
+  | 'processBuilder' | 'clientPortal' | 'clientWorkspace' | 'clientSetup' | 'notFound';
 
 export interface Route {
   screen: Screen;
@@ -167,6 +171,8 @@ export function parseRoute(hash: string): Route {
   }
   if (path[0] === 'onboard' && path[1]) return { screen: 'onboard', token: path[1] };
   if (path[0] === 'client-portal' && path[1]) return { screen: 'clientPortal', token: path[1] };
+  if (path[0] === 'client-setup' && path[1]) return { screen: 'clientSetup', token: path[1] };
+  if (path[0] === 'client-workspace') return { screen: 'clientWorkspace' };
   if (path[0] === 'clients' && path[1]) {
     return { screen: 'client', clientId: path[1], ...(path[2] ? { tab: path[2] } : {}) };
   }
@@ -295,6 +301,8 @@ const TITLES: Record<Screen, string> = {
   discovery: 'Discovery',
   onboard: 'Discovery',
   clientPortal: 'Client Portal',
+  clientWorkspace: 'Client Workspace',
+  clientSetup: 'Set up client access',
   intake: 'New run',
   run: 'Run',
   direction: 'Direction',
@@ -497,6 +505,16 @@ function Entry(): ReactElement {
         <ClientPortalApp token={route.token} />
       </Suspense>
     );
+  }
+  if (route.screen === 'clientSetup' && route.token) {
+    return <Suspense fallback={<LoadingOverlay label="Preparing account setup…" />}>
+      <ClientSetup token={route.token} />
+    </Suspense>;
+  }
+  if (route.screen === 'clientWorkspace') {
+    return <Gate><Suspense fallback={<LoadingOverlay label="Opening your workspace…" />}>
+      <ClientWorkspaceApp />
+    </Suspense></Gate>;
   }
   // Inside the Gate, so the flag belongs to the studio session and a sign-out
   // cannot leave a previous person's preview mode standing. `RailsProvider` is

@@ -243,6 +243,7 @@ export interface Project {
   deadline?: string;
   /** The Figma file this project's design work lives in, opened in a new tab. */
   figmaUrl?: string;
+  notes?: string;
 }
 
 export interface OnboardingSummary {
@@ -1327,10 +1328,66 @@ export const api = {
     executionEnabled: boolean; rehearsal?: boolean }>('/api/health'),
 
   session: () => call<{ principal: Principal; user?: { name: string; email: string } }>('/api/session'),
+  adminSummary: () => call<{ totalClients: number; activeClients: number; pendingRequests: number;
+    suspendedAccounts: number; activeProjects: number; recentProjects: Array<{
+      id: string; clientId: string; clientName: string; name: string; phase: string; updatedAt: string;
+    }> }>('/api/admin/summary'),
   signIn: (email: string, password: string) =>
     call<Principal>('/api/session', {
       method: 'POST', body: JSON.stringify({ email, password }),
     }),
+  signInClient: (email: string, password: string) =>
+    call<{ principal: Principal; client: { id: string; name: string }; user: { name: string; email: string } }>(
+      '/api/client/session', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  acceptClientInvitation: (token: string, password: string) =>
+    call<{ client: { id: string; name: string }; user: { name: string; email: string } }>(
+      `/api/client-invitations/${token}/accept`, { method: 'POST', body: JSON.stringify({ password }) }),
+  clientInvitation: (token: string) =>
+    call<{ purpose: 'setup' | 'reset'; expiresAt: string; email: string }>(`/api/client-invitations/${token}`),
+  requestClientPasswordReset: (email: string) =>
+    call<{ message: string }>('/api/client/password/forgot', {
+      method: 'POST', body: JSON.stringify({ email }),
+    }),
+  changeClientPassword: (currentPassword: string, newPassword: string) =>
+    call<{ ok: boolean }>('/api/client/session', {
+      method: 'PATCH', body: JSON.stringify({ currentPassword, newPassword }),
+    }),
+  updateClientProfile: (name: string) => call<{ name: string; email: string }>('/api/client/profile', {
+    method: 'PATCH', body: JSON.stringify({ name }),
+  }),
+  clientAccounts: (clientId: string) => call<{ accounts: Array<{
+    id: string; clientId: string; name: string; email: string;
+    status: 'invited' | 'active' | 'suspended' | 'disabled'; createdAt: string;
+    updatedAt: string; lastSignInAt?: string;
+  }> }>(`/api/clients/${clientId}/accounts`),
+  createClientAccount: (clientId: string, input: { name: string; email: string }) =>
+    call<{ account: { id: string; clientId: string; name: string; email: string; status: string };
+      invitation: { token: string; expiresAt: string; deliveredByEmail: boolean; path: string } }>(
+      `/api/clients/${clientId}/accounts`, { method: 'POST', body: JSON.stringify(input) }),
+  updateClientAccount: (id: string, status: 'active' | 'suspended' | 'disabled') =>
+    call<{ account: { id: string; status: string } }>(`/api/client-accounts/${id}`, {
+      method: 'PATCH', body: JSON.stringify({ status }),
+    }),
+  issueClientAccountInvitation: (id: string) =>
+    call<{ invitation: { token: string; expiresAt: string; deliveredByEmail: boolean; path: string } }>(
+      `/api/client-accounts/${id}/invitation`, { method: 'POST', body: JSON.stringify({}) }),
+  revokeClientSessions: (id: string) =>
+    call<{ revoked: number }>(`/api/client-accounts/${id}/sessions`, { method: 'DELETE' }),
+  auditEvents: (clientId?: string) => call<{ events: Array<{
+    id: string; actorId: string; actorKind: 'owner' | 'client' | 'system'; action: string;
+    subjectId: string; clientId?: string; createdAt: string; details: Record<string, string>;
+  }> }>(`/api/audit-events${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ''}`),
+  requestClientAccess: (input: { name: string; email: string; company: string; phone?: string }) =>
+    call<{ message: string }>('/api/access-requests', {
+      method: 'POST', body: JSON.stringify(input),
+    }),
+  accessRequests: () => call<{ requests: Array<{ id: string; name: string; email: string; company: string;
+    phone?: string; status: 'pending' | 'approved' | 'rejected'; createdAt: string }> }>('/api/access-requests'),
+  decideAccessRequest: (id: string, decision: 'approve' | 'reject') =>
+    call<{ status: string; client?: { id: string; name: string };
+      account?: { id: string; email: string; status: string };
+      invitation?: { token: string; expiresAt: string; path: string; deliveredByEmail: boolean } }>(
+      `/api/access-requests/${id}/${decision}`, { method: 'POST', body: JSON.stringify({}) }),
   signOut: () => call<{ ok: boolean }>('/api/session', { method: 'DELETE' }),
   setup: (name: string, email: string, password: string) =>
     call<Principal>('/api/setup', {

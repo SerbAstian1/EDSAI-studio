@@ -13,6 +13,7 @@ import { OnboardingPanel } from '../components/OnboardingPanel.js';
 import { ClientLogo } from '../components/ClientLogo.js';
 import { TranscriptStrategy } from '../components/TranscriptStrategy.js';
 import { ContractBuilder } from '../components/ContractBuilder.js';
+import { PortalAccountsPanel } from '../components/PortalAccountsPanel.js';
 import {
   CLIENT_SECTIONS, clientSectionOf, type ClientSection,
 } from '../shell/clientNavigation.js';
@@ -668,6 +669,7 @@ export default function ClientDetail({ clientId, tab }: {
             the studio rather than per surface. */}
         <ClientLogo client={client} />
         <StudioOnly>
+          <PortalAccountsPanel clientId={clientId} />
           <PortalAccess clientId={clientId} clientName={client.name} contacts={contacts} />
         </StudioOnly>
       </>)}

@@ -133,6 +133,10 @@ const server = new ApiServer({
   // Never set this on anything another person can reach.
   ...(process.env['EDSAI_DISABLE_AUTH'] === '1' ? { disableAuth: true } : {}),
   ...(signInAllow.length > 0 ? { signInAllow } : {}),
+  ...(process.env['EDSAI_EMAIL_API_KEY'] && process.env['EDSAI_EMAIL_FROM'] ? {
+    email: { apiKey: process.env['EDSAI_EMAIL_API_KEY'], from: process.env['EDSAI_EMAIL_FROM'] },
+  } : {}),
+  ...(process.env['EDSAI_PUBLIC_URL'] ? { publicUrl: process.env['EDSAI_PUBLIC_URL'] } : {}),
   ...(executor ? { executor } : {}),
   ...(figmaConfigured
     ? {

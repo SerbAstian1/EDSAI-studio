@@ -367,6 +367,8 @@ button.primary {
   box-shadow: var(--shadow-1);
 }
 button.primary:hover:not([disabled]) { filter: brightness(0.94); box-shadow: var(--shadow-2); }
+button.quiet { background: transparent; border-color: transparent; color: var(--text-secondary); box-shadow: none; }
+button.quiet:hover:not([disabled]) { background: var(--surface); border-color: var(--border); box-shadow: none; }
 button[disabled] { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
 
 input, textarea, select {
@@ -972,6 +974,14 @@ select.pill { min-height: 0; width: auto; padding: 2px 24px 2px 8px; background-
   * { transition: none !important; animation: none !important; }
 }
 
+@media (max-width: 640px) {
+  .portal-overview-grid, .portal-overview-columns { grid-template-columns: 1fr; }
+  .portal-project-card { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .portal-project-card progress { width: 100%; }
+  .portal-page .facts { grid-template-columns: 1fr; gap: 4px; }
+  .portal-page .facts dd { margin-bottom: 10px; }
+}
+
 /* — sign-in ————————————————————————————————————————————————————— */
 
 .gate-screen {
@@ -992,6 +1002,14 @@ select.pill { min-height: 0; width: auto; padding: 2px 24px 2px 8px; background-
 }
 .gate-card .editorial { font-size: 26px; margin: 0; }
 .field { display: grid; gap: calc(var(--step) * 1); }
+.access-invitation {
+  padding: calc(var(--step) * 3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.access-invitation code { display: block; margin: calc(var(--step) * 2) 0; }
 
 /* The password field's own toggle sits inside the input's own box, not below
    it, so revealing a password never shifts anything else in the form. */
@@ -2363,6 +2381,34 @@ button.ghost-light:hover:not([disabled]) { background: rgba(26, 26, 26, 0.16); b
 }
 
 .portal-main { width: 100%; min-width: 0; padding: var(--space-page) calc(var(--step) * 8); max-width: 1120px; }
+.portal-page { display: grid; gap: var(--space-section); min-width: 0; }
+.portal-page-heading { padding: 8px 0 4px; }
+.portal-page-heading h1 { margin: 8px 0; font: 500 clamp(30px, 4vw, 44px)/1.08 var(--font-display); letter-spacing: -.04em; }
+.portal-page-heading > p:last-child { color: var(--text-secondary); margin: 0; }
+.portal-eyebrow { margin: 0; color: var(--text-muted); font: 500 11px/1.5 var(--font-mono); letter-spacing: .1em; text-transform: uppercase; }
+.portal-overview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.portal-overview-card, .portal-overview-panel { min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-elevated); }
+.portal-overview-card { display: grid; gap: 12px; align-content: start; }
+.portal-overview-card strong { font: 500 34px/1 var(--font-display); }
+.portal-overview-card button { justify-self: start; }
+.portal-overview-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.portal-overview-panel h2 { margin: 0 0 14px; font: 500 18px/1.2 var(--font-display); }
+.portal-overview-panel .row h2 { margin: 0; }
+.portal-project-mini { padding: 14px 0; border-top: 1px solid var(--border); }
+.portal-project-mini > div { display: flex; justify-content: space-between; gap: 12px; }
+.portal-project-mini span, .portal-upcoming span { display: block; color: var(--text-muted); font-size: 13px; }
+.portal-project-mini progress, .portal-project-card progress, .portal-overview-panel > progress { width: 100%; margin-top: 12px; accent-color: var(--accent); }
+.portal-upcoming { display: flex; gap: 16px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--border); }
+.portal-upcoming time { flex: none; min-width: 72px; font: 500 13px var(--font-mono); }
+.portal-update { padding: 12px 0; border-top: 1px solid var(--border); }
+.portal-update p { margin: 5px 0; color: var(--text-secondary); white-space: pre-wrap; }
+.portal-update time { color: var(--text-muted); font-size: 12px; }
+.portal-project-card { display: flex; align-items: center; justify-content: space-between; gap: 24px; width: 100%; min-height: 120px; padding: 22px; text-align: left; white-space: normal; }
+.portal-project-card > div { min-width: 0; }
+.portal-project-card h2 { margin: 6px 0; font: 500 21px var(--font-display); }
+.portal-project-card p { margin: 0; color: var(--text-muted); text-transform: capitalize; }
+.portal-project-card progress { width: min(200px, 30%); flex: none; }
+.portal-page .facts { display: grid; grid-template-columns: 130px 1fr; }
 .portal-topline {
   display: flex;
   gap: calc(var(--step) * 2);
@@ -4605,4 +4651,12 @@ button.ghost-light:hover:not([disabled]) { background: rgba(26, 26, 26, 0.16); b
   .cv-icon { width: 32px; height: 32px; min-height: 32px; }
   .cv-rail__item { width: 40px; height: 40px; min-height: 40px; }
   .cv-rail { padding: var(--step) 0; }
+}
+
+@media (max-width: 640px) {
+  .portal-overview-grid, .portal-overview-columns { grid-template-columns: 1fr; }
+  .portal-project-card { align-items: flex-start; flex-direction: column; gap: 10px; }
+  .portal-project-card progress { width: 100%; }
+  .portal-page .facts { grid-template-columns: 1fr; gap: 4px; }
+  .portal-page .facts dd { margin-bottom: 10px; }
 }

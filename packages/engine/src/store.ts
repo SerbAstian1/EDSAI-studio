@@ -38,11 +38,15 @@ import {
   type Onboarding as OnboardingType, type Answer as AnswerType,
 } from './onboarding.js';
 import {
-  Client, Contact, Project, Session, StudioUser,
+  Client, Contact, Project, Session, StudioUser, ClientAccessRequest,
   type Client as ClientType, type Contact as ContactType, type Project as ProjectType,
   type Session as SessionType, type StudioUser as StudioUserType,
+  type ClientAccessRequest as ClientAccessRequestType,
   type PortalKey,
 } from './entities.js';
+import { PortalAccount, PortalInvitation, AuditEvent,
+  type PortalAccount as PortalAccountType, type PortalInvitation as PortalInvitationType,
+  type AuditEvent as AuditEventType } from './portal-auth.js';
 
 /**
  * Run persistence.
@@ -222,6 +226,48 @@ CREATE TABLE IF NOT EXISTS sessions (
   created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS client_access_requests (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  status TEXT NOT NULL,
+  record TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS access_requests_by_email ON client_access_requests (email);
+CREATE UNIQUE INDEX IF NOT EXISTS one_pending_access_request_per_email
+  ON client_access_requests (email) WHERE status = 'pending';
+
+CREATE TABLE IF NOT EXISTS portal_accounts (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL,
+  record TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS portal_accounts_by_client ON portal_accounts (client_id);
+
+CREATE TABLE IF NOT EXISTS portal_invitations (
+  digest TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL,
+  purpose TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT
+);
+CREATE INDEX IF NOT EXISTS portal_invitations_by_account ON portal_invitations (account_id);
+
+CREATE TABLE IF NOT EXISTS audit_events (
+  id TEXT PRIMARY KEY,
+  actor_id TEXT NOT NULL,
+  actor_kind TEXT NOT NULL,
+  action TEXT NOT NULL,
+  subject_id TEXT NOT NULL,
+  client_id TEXT,
+  created_at TEXT NOT NULL,
+  details TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS audit_events_by_client ON audit_events (client_id, created_at DESC);
 
 CREATE INDEX IF NOT EXISTS contacts_by_client ON contacts (client_id);
 CREATE INDEX IF NOT EXISTS projects_by_client ON projects (client_id);
@@ -2011,6 +2057,111 @@ export class RunStore {
       passwordSalt: row['password_salt'], passwordHash: row['password_hash'],
       createdAt: row['created_at'],
     }) : undefined;
+  }
+
+  saveAccessRequest(request: ClientAccessRequestType): void {
+    ClientAccessRequest.parse(request);
+    this.db.prepare(`INSERT INTO client_access_requests (id, email, status, record, created_at)
+      VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET status = excluded.status,
+      record = excluded.record`).run(request.id, request.email.toLowerCase(), request.status,
+      JSON.stringify(request), request.createdAt);
+  }
+
+  getAccessRequest(id: string): ClientAccessRequestType | undefined {
+    const row = this.db.prepare('SELECT record FROM client_access_requests WHERE id = ?')
+      .get(id) as { record: string } | undefined;
+    return row ? ClientAccessRequest.parse(JSON.parse(row.record)) : undefined;
+  }
+
+  listAccessRequests(status?: ClientAccessRequestType['status']): ClientAccessRequestType[] {
+    const rows = status
+      ? this.db.prepare('SELECT record FROM client_access_requests WHERE status = ? ORDER BY created_at DESC')
+        .all(status) as { record: string }[]
+      : this.db.prepare('SELECT record FROM client_access_requests ORDER BY created_at DESC')
+        .all() as { record: string }[];
+    return rows.map(({ record }) => ClientAccessRequest.parse(JSON.parse(record)));
+  }
+
+  savePortalAccount(account: PortalAccountType): void {
+    PortalAccount.parse(account);
+    this.db.prepare(`INSERT INTO portal_accounts (id, client_id, email, status, record)
+      VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET
+      client_id = excluded.client_id, email = excluded.email,
+      status = excluded.status, record = excluded.record`)
+      .run(account.id, account.clientId, account.email.toLowerCase(), account.status,
+        JSON.stringify(account));
+  }
+
+  getPortalAccount(id: string): PortalAccountType | undefined {
+    const row = this.db.prepare('SELECT record FROM portal_accounts WHERE id = ?')
+      .get(id) as { record: string } | undefined;
+    return row ? PortalAccount.parse(JSON.parse(row.record)) : undefined;
+  }
+
+  getPortalAccountByEmail(email: string): PortalAccountType | undefined {
+    const row = this.db.prepare('SELECT record FROM portal_accounts WHERE email = ?')
+      .get(email.trim().toLowerCase()) as { record: string } | undefined;
+    return row ? PortalAccount.parse(JSON.parse(row.record)) : undefined;
+  }
+
+  listPortalAccounts(clientId: string): PortalAccountType[] {
+    return (this.db.prepare('SELECT record FROM portal_accounts WHERE client_id = ? ORDER BY email')
+      .all(clientId) as { record: string }[])
+      .map(({ record }) => PortalAccount.parse(JSON.parse(record)));
+  }
+
+  savePortalInvitation(invitation: PortalInvitationType): void {
+    PortalInvitation.parse(invitation);
+    this.db.prepare(`INSERT INTO portal_invitations (digest, account_id, purpose, created_at, expires_at, used_at)
+      VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(digest) DO UPDATE SET used_at = excluded.used_at`)
+      .run(invitation.digest, invitation.accountId, invitation.purpose, invitation.createdAt,
+        invitation.expiresAt, invitation.usedAt ?? null);
+  }
+
+  getPortalInvitation(digest: string, now = new Date()): PortalInvitationType | undefined {
+    const row = this.db.prepare('SELECT * FROM portal_invitations WHERE digest = ?')
+      .get(digest) as Record<string, unknown> | undefined;
+    if (!row || row['used_at'] || new Date(String(row['expires_at'])).getTime() <= now.getTime()) return undefined;
+    return PortalInvitation.parse({ digest: row['digest'], accountId: row['account_id'],
+      purpose: row['purpose'], createdAt: row['created_at'], expiresAt: row['expires_at'] });
+  }
+
+  consumePortalInvitation(digest: string, now = new Date()): PortalInvitationType | undefined {
+    const invitation = this.getPortalInvitation(digest, now);
+    if (!invitation) return undefined;
+    const result = this.db.prepare('UPDATE portal_invitations SET used_at = ? WHERE digest = ? AND used_at IS NULL')
+      .run(now.toISOString(), digest);
+    return Number(result.changes) === 1 ? invitation : undefined;
+  }
+
+  deletePortalInvitations(accountId: string): number {
+    return Number(this.db.prepare('DELETE FROM portal_invitations WHERE account_id = ?').run(accountId).changes ?? 0);
+  }
+
+  deleteSessionsForUser(userId: string): number {
+    return Number(this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId).changes ?? 0);
+  }
+
+  saveAuditEvent(event: AuditEventType): void {
+    AuditEvent.parse(event);
+    this.db.prepare(`INSERT INTO audit_events
+      (id, actor_id, actor_kind, action, subject_id, client_id, created_at, details)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(event.id, event.actorId, event.actorKind, event.action, event.subjectId,
+        event.clientId ?? null, event.createdAt, JSON.stringify(event.details));
+  }
+
+  listAuditEvents(clientId?: string, limit = 100): AuditEventType[] {
+    const safeLimit = Math.max(1, Math.min(Math.floor(limit), 500));
+    const rows = clientId
+      ? this.db.prepare('SELECT * FROM audit_events WHERE client_id = ? ORDER BY created_at DESC LIMIT ?')
+        .all(clientId, safeLimit) as Record<string, unknown>[]
+      : this.db.prepare('SELECT * FROM audit_events ORDER BY created_at DESC LIMIT ?')
+        .all(safeLimit) as Record<string, unknown>[];
+    return rows.map((row) => AuditEvent.parse({ id: row['id'], actorId: row['actor_id'],
+      actorKind: row['actor_kind'], action: row['action'], subjectId: row['subject_id'],
+      ...(row['client_id'] ? { clientId: row['client_id'] } : {}),
+      createdAt: row['created_at'], details: JSON.parse(String(row['details'])) }));
   }
 
   saveSession(session: SessionType): void {

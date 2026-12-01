@@ -27,13 +27,28 @@ export function Gate({ children }: { children: ReactElement }): ReactElement {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [requestMode, setRequestMode] = useState(false);
+  const [clientMode, setClientMode] = useState(false);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [company, setCompany] = useState('');
+  const [phone, setPhone] = useState('');
+  const [requestSent, setRequestSent] = useState(false);
 
   const enter = useMutation({
-    mutationFn: () => (health.data?.needsSetup
-      ? api.setup(name, email, password)
-      : api.signIn(email, password)),
-    onSuccess: () => { void client.invalidateQueries(); },
+    mutationFn: async (): Promise<unknown> => {
+      if (health.data?.needsSetup) return api.setup(name, email, password);
+      return clientMode ? api.signInClient(email, password) : api.signIn(email, password);
+    },
+    onSuccess: () => {
+      if (clientMode) location.hash = '#/client-workspace';
+      void client.invalidateQueries();
+    },
   });
+  const requestAccess = useMutation({
+    mutationFn: () => api.requestClientAccess({ name, email, company, ...(phone.trim() ? { phone } : {}) }),
+    onSuccess: () => setRequestSent(true),
+  });
+  const resetPassword = useMutation({ mutationFn: () => api.requestClientPasswordReset(email) });
 
   if (health.isPending || (health.data?.needsSetup === false && session.isPending)) {
     return <LoadingOverlay label="Connecting to the studio…" />;
@@ -57,16 +72,49 @@ export function Gate({ children }: { children: ReactElement }): ReactElement {
 
   const setup = health.data?.needsSetup === true;
 
+  if (requestSent || resetPassword.isSuccess) return (
+    <div className="gate-screen"><section className="gate-card" aria-live="polite">
+      <p className="label">{requestSent ? 'Request received' : 'Check your email'}</p>
+      <p className="editorial">{requestSent ? 'Thanks. Your access request is under review.'
+        : 'If the account is eligible, reset instructions will arrive shortly.'}</p>
+      {requestSent && <p className="muted">If access is approved, the studio will share next steps with you.</p>}
+      <button className="quiet" type="button" onClick={() => {
+        setRequestSent(false); setRequestMode(false); setClientMode(false); setForgotMode(false); resetPassword.reset();
+      }}>
+        Return to sign in
+      </button>
+    </section></div>
+  );
+
   return (
     <div className="gate-screen">
       <form
         className="gate-card"
-        onSubmit={(event) => { event.preventDefault(); enter.mutate(); }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (requestMode) requestAccess.mutate();
+          else if (forgotMode) resetPassword.mutate();
+          else enter.mutate();
+        }}
       >
-        <p className="label">{setup ? 'First run' : 'EDS AI Studio'}</p>
+        <p className="label">{setup ? 'First run' : requestMode ? 'Client access'
+          : clientMode ? 'Client workspace' : 'EDS AI Studio'}</p>
         <p className="editorial">
-          {setup ? 'Let’s set up your studio.' : 'Sign in to the studio.'}
+          {setup ? 'Let’s set up your studio.' : requestMode ? 'Request a private brand workspace.' : 'Sign in to the studio.'}
         </p>
+
+        {clientMode && <p className="muted">Use the email address and password for your client portal.</p>}
+        {forgotMode && <p className="muted">Reset links expire after one hour and can be used once.</p>}
+        {clientMode && <p className="muted">Sign in with the email and password for your client workspace.</p>}
+        {forgotMode && <p className="muted">If email delivery is enabled, reset instructions arrive shortly.</p>}
+        {requestMode && !setup && <>
+          <label className="field"><span className="label">Full name</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required /></label>
+          <label className="field"><span className="label">Company or brand</span>
+            <input value={company} onChange={(e) => setCompany(e.target.value)} required minLength={2} maxLength={160} /></label>
+          <label className="field"><span className="label">Phone <span className="muted">Optional</span></span>
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" maxLength={40} /></label>
+        </>}
 
         {setup && (
           <label className="field">
@@ -79,10 +127,10 @@ export function Gate({ children }: { children: ReactElement }): ReactElement {
         <label className="field">
           <span className="label">Email</span>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                 autoComplete="username" required />
+                 autoComplete={clientMode || forgotMode ? 'email' : 'username'} required />
         </label>
 
-        <label className="field">
+        {!requestMode && !forgotMode && <label className="field">
           <span className="label">Password</span>
           <div className="password-field">
             <input type={showPassword ? 'text' : 'password'} value={password}
@@ -102,13 +150,36 @@ export function Gate({ children }: { children: ReactElement }): ReactElement {
           {setup && <span className="muted" style={{ fontSize: 13 }}>
             At least 12 characters. It is hashed with scrypt and never stored.
           </span>}
-        </label>
+        </label>}
 
-        {enter.error && <p className="err">{(enter.error as Error).message}</p>}
+        {enter.error && <p className="err" role="alert">{(enter.error as Error).message}</p>}
+        {requestAccess.error && <p className="err" role="alert">{(requestAccess.error as Error).message}</p>}
+        {resetPassword.error && <p className="err" role="alert">{(resetPassword.error as Error).message}</p>}
 
-        <button className="primary" type="submit" disabled={enter.isPending}>
-          {enter.isPending ? 'Working…' : setup ? 'Create the studio' : 'Sign in'}
+        <button hidden={requestMode || clientMode || forgotMode} className="primary" type="submit" disabled={enter.isPending || requestAccess.isPending || resetPassword.isPending}>
+          {requestMode ? requestAccess.isPending ? 'Sending…' : 'Request access'
+            : enter.isPending ? 'Working…' : setup ? 'Create the studio' : 'Sign in'}
         </button>
+        {requestMode && <button className="primary" type="button" disabled={requestAccess.isPending}
+          onClick={() => requestAccess.mutate()}>{requestAccess.isPending ? 'Sending…' : 'Request access'}</button>}
+        {clientMode && !forgotMode && <button className="primary" type="button" disabled={enter.isPending}
+          onClick={() => enter.mutate()}>{enter.isPending ? 'Signing in…' : 'Sign in to workspace'}</button>}
+        {forgotMode && <button className="primary" type="button" disabled={resetPassword.isPending}
+          onClick={() => resetPassword.mutate()}>{resetPassword.isPending ? 'Sending…' : 'Send reset instructions'}</button>}
+        {!setup && !clientMode && !forgotMode && <button className="quiet" type="button" onClick={() => {
+          setRequestMode((mode) => !mode); enter.reset(); requestAccess.reset();
+        }}>
+          {requestMode ? 'Already have access? Sign in' : 'Request client access'}
+        </button>}
+        {!setup && !requestMode && !clientMode && <button className="quiet" type="button" onClick={() => setClientMode(true)}>
+          Client sign in
+        </button>}
+        {!setup && clientMode && !forgotMode && <button className="quiet" type="button" onClick={() => setForgotMode(true)}>
+          Forgot password?
+        </button>}
+        {!setup && (clientMode || forgotMode) && <button className="quiet" type="button" onClick={() => {
+          setClientMode(false); setForgotMode(false); enter.reset(); resetPassword.reset();
+        }}>Back to studio sign in</button>}
       </form>
     </div>
   );

@@ -130,6 +130,10 @@ export default function Home(): ReactElement {
   const projectsQuery = useQuery({ queryKey: ['projects'], queryFn: api.projects });
   const clientsQuery = useQuery({ queryKey: ['clients'], queryFn: api.clients });
   const rubricQuery = useQuery({ queryKey: ['rubric'], queryFn: api.rubric });
+  const sessionQuery = useQuery({ queryKey: ['session'], queryFn: api.session });
+  const principal = sessionQuery.data?.principal;
+  const isOwner = principal?.kind === 'studio' && principal.role === 'owner';
+  const admin = useQuery({ queryKey: ['admin-summary'], queryFn: api.adminSummary, enabled: isOwner });
 
   if (runsQuery.isPending) return <p className="muted">Loading the studio…</p>;
   if (runsQuery.error) {
@@ -183,6 +187,32 @@ export default function Home(): ReactElement {
         <Stat label="Awaiting FINAL" value={summary.awaitingFinal} />
         <Stat label="Brands" value={summary.brands} />
       </div>
+
+      {isOwner && <section className="stack" aria-labelledby="admin-overview-heading">
+        <div className="row"><h2 id="admin-overview-heading">Client operations</h2>
+          <a className="link" href="#/clients">Manage clients and approvals →</a></div>
+        {admin.isPending ? <p className="muted">Loading client operations…</p> : admin.error
+          ? <p className="err" role="alert">Could not load owner metrics: {(admin.error as Error).message}</p>
+          : admin.data && <>
+            <div className="stat-row">
+              <Stat label="Total clients" value={admin.data.totalClients} />
+              <Stat label="Active clients" value={admin.data.activeClients} />
+              <Stat label="Pending requests" value={admin.data.pendingRequests} />
+              <Stat label="Suspended accounts" value={admin.data.suspendedAccounts} />
+              <Stat label="Active projects" value={admin.data.activeProjects} />
+            </div>
+            <div className="card stack">
+              <h3 className="card-title">Recently updated projects</h3>
+              {admin.data.recentProjects.length === 0 ? <p className="muted">No projects yet.</p>
+                : admin.data.recentProjects.map((project) => <a className="row" key={project.id}
+                  href={`#/clients/${project.clientId}`}>
+                  <strong>{project.name}</strong><span className="muted">{project.clientName}</span>
+                  <span className="pill minor">{project.phase}</span>
+                  <time className="muted" dateTime={project.updatedAt}>{new Date(project.updatedAt).toLocaleDateString()}</time>
+                </a>)}
+            </div>
+          </>}
+      </section>}
 
       <div className="row">
         <h2>Projects</h2>

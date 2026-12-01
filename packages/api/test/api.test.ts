@@ -27,6 +27,97 @@ beforeEach(async () => {
   base = `http://localhost:${await server.listen(0)}`;
   cookie = await signIn();
 });
+
+describe('client access requests', () => {
+  it('persists public requests and lets only the owner approve them into a scoped portal invitation', async () => {
+    const submitted = await fetch(`${base}/api/access-requests`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Ada Lovelace', email: 'ada@example.com', company: 'Analytical Engines' }),
+    });
+    expect(submitted.status).toBe(202);
+    const list = await json('/api/access-requests');
+    const requests = list.body['requests'] as Array<{ id: string; status: string }>;
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.status).toBe('pending');
+
+    const approved = await json(`/api/access-requests/${requests[0]?.id}/approve`, {
+      method: 'POST', body: JSON.stringify({}),
+    });
+    expect(approved.status).toBe(201);
+    const invitation = approved.body['invitation'] as { token: string };
+    expect(invitation.token).toBeTruthy();
+    const createdClient = approved.body['client'] as { id: string; name: string };
+    expect(createdClient.name).toBe('Analytical Engines');
+    expect(store.listClients().find((client) => client.id === createdClient.id)).toBeTruthy();
+
+    const activated = await fetch(`${base}/api/client-invitations/${invitation.token}/accept`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'secure-client-password-123' }),
+    });
+    expect(activated.status).toBe(200);
+    expect(activated.headers.get('set-cookie')).toContain('edsai_session=');
+    expect(store.getPortalAccount((approved.body['account'] as { id: string }).id)?.passwordHash).toBeTruthy();
+    const clientLogin = await fetch(`${base}/api/client/session`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'ada@example.com', password: 'secure-client-password-123' }),
+    });
+    expect(clientLogin.status).toBe(200);
+    expect(clientLogin.headers.get('set-cookie')).toContain('edsai_session=');
+    const replay = await fetch(`${base}/api/client-invitations/${invitation.token}/accept`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'secure-client-password-123' }),
+    });
+    expect(replay.status).toBe(401);
+    const portalCookie = (activated.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+    const accountId = (approved.body['account'] as { id: string }).id;
+    const suspended = await json(`/api/client-accounts/${accountId}`, {
+      method: 'PATCH', body: JSON.stringify({ status: 'suspended' }),
+    });
+    expect(suspended.status).toBe(200);
+    const accountAccess = await fetch(`${base}/api/clients/${createdClient.id}`, { headers: { cookie: portalCookie } });
+    expect(accountAccess.status).toBe(401);
+    const reactivated = await json(`/api/client-accounts/${accountId}`, {
+      method: 'PATCH', body: JSON.stringify({ status: 'active' }),
+    });
+    expect(reactivated.status).toBe(200);
+    const reset = await json(`/api/client-accounts/${accountId}/invitation`, {
+      method: 'POST', body: JSON.stringify({}),
+    });
+    expect(reset.status).toBe(201);
+    const resetToken = (reset.body['invitation'] as { token: string }).token;
+    const changed = await fetch(`${base}/api/client-invitations/${resetToken}/accept`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'another-client-password-456' }),
+    });
+    expect(changed.status).toBe(200);
+    const newPassword = await fetch(`${base}/api/client/session`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'ada@example.com', password: 'another-client-password-456' }),
+    });
+    expect(newPassword.status).toBe(200);
+
+    const duplicateDecision = await json(`/api/access-requests/${requests[0]?.id}/approve`, {
+      method: 'POST', body: JSON.stringify({}),
+    });
+    expect(duplicateDecision.status).toBe(409);
+  });
+
+  it('rejects the request without creating a client account', async () => {
+    const submitted = await fetch(`${base}/api/access-requests`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Grace Hopper', email: 'grace@example.com', company: 'Compiler Co' }),
+    });
+    expect(submitted.status).toBe(202);
+    const listed = await json('/api/access-requests');
+    const item = (listed.body['requests'] as Array<{ id: string }>)[0];
+    const rejected = await json(`/api/access-requests/${item?.id}/reject`, {
+      method: 'POST', body: JSON.stringify({ note: 'Not a current fit.' }),
+    });
+    expect(rejected.status).toBe(200);
+    expect(store.listClients().some((client) => client.name === 'Compiler Co')).toBe(false);
+    expect(store.getAccessRequest(item?.id ?? '')?.status).toBe('rejected');
+  });
+});
 afterEach(async () => { await server.close(); });
 
 /** Create the first owner and keep the cookie the server hands back. */

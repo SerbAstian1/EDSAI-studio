@@ -46,6 +46,9 @@ those and not all of them can be given a file.
 | `EDSAI_ORIGINS` | — | Extra browser origins allowed to call the API. Not needed for the one-origin layout. |
 | `EDSAI_INSECURE_COOKIES` | off | Drops `Secure` from the session cookie. Plain-http local development only. |
 | `EDSAI_SIGNIN_ALLOW` | -- | Comma-separated email allowlist for first-run setup and sign-in. Set it to your email before making a one-person studio public. |
+| `EDSAI_EMAIL_API_KEY` | none | Optional server-side Resend API key for client account invitations and password resets. |
+| `EDSAI_EMAIL_FROM` | none | Verified sender address used by Resend; both email settings are required to send. |
+| `EDSAI_PUBLIC_URL` | request origin | Canonical HTTPS origin used in email links, such as `https://studio.example.com`. |
 | `EDSAI_SCOPE` | — | Restricts this process to one scope. |
 
 Two of those are worth being careful about.
@@ -67,6 +70,23 @@ sign-ins for the listed email addresses. It contains an email, never a password.
 An unlisted address receives the same generic credential failure as a wrong
 password, and a second failed attempt from that address is held with an
 increasing `Retry-After` delay.
+
+## Client access requests
+
+Clients can submit a request from the sign-in screen. Requests are stored in
+the same SQLite database and appear in **Clients → Client access requests**
+for the owner. Approval creates an active client, contact, and pending
+credential, then issues a single-use setup invitation. The owner must copy and
+share that link directly when email is not configured. With both Resend
+settings configured, the client receives a setup link; it expires after seven
+days and lets the client set a 12-character minimum password. Client passwords
+are hashed with scrypt, and login uses the same rate limiter and opaque
+server-side sessions as Studio accounts. Password-reset links expire after one
+hour. Archiving the client or suspending an account revokes access on the next
+request, and account suspension deletes all active sessions. The
+The access-request, account, invitation, and audit tables are created
+automatically when the existing `RunStore` opens the database; no separate
+migration command is needed.
 
 ## Automated execution
 

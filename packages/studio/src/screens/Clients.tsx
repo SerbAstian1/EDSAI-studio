@@ -22,6 +22,24 @@ const STATUS_TONE: Record<Client['status'], string> = {
 
 export default function Clients(): ReactElement {
   const queryClient = useQueryClient();
+  const session = useQuery({ queryKey: ['session'], queryFn: api.session });
+  const principal = session.data?.principal;
+  const isOwner = principal?.kind === 'studio' && principal.role === 'owner';
+  const requests = useQuery({ queryKey: ['access-requests'], queryFn: api.accessRequests, enabled: isOwner });
+  const [invitation, setInvitation] = useState<{ email: string; token: string; path: string;
+    expiresAt: string; deliveredByEmail: boolean } | undefined>();
+  const decide = useMutation({
+    mutationFn: (input: { id: string; decision: 'approve' | 'reject' }) =>
+      api.decideAccessRequest(input.id, input.decision),
+    onSuccess: (result, input) => {
+      void queryClient.invalidateQueries({ queryKey: ['access-requests'] });
+      void queryClient.invalidateQueries({ queryKey: ['clients'] });
+      if (result.invitation) {
+        const request = requests.data?.requests.find((item) => item.id === input.id);
+        setInvitation({ email: request?.email ?? '', ...result.invitation });
+      }
+    },
+  });
   const { data: clients, isPending, error, refetch } = useQuery({
     queryKey: ['clients'], queryFn: api.clients,
   });
@@ -77,6 +95,43 @@ export default function Clients(): ReactElement {
 
   return (
     <section className="stack">
+      {isOwner && <section className="card stack" aria-labelledby="access-requests-title">
+        <div className="row"><h3 id="access-requests-title">Client access requests</h3>
+          <span className="pill minor">{requests.data?.requests.filter((item) => item.status === 'pending').length ?? 0} pending</span>
+          <button className="quiet" style={{ marginLeft: 'auto' }} onClick={() => void requests.refetch()}>Refresh</button>
+        </div>
+        {requests.error && <ErrorPanel title="Could not load access requests" error={requests.error} onRetry={() => { void requests.refetch(); }} />}
+        {invitation && <div className="access-invitation" role="status">
+          <strong>Account setup invitation for {invitation.email}</strong>
+          <p>{invitation.deliveredByEmail ? 'The client was emailed this setup link.' : 'Share this setup link directly.'}
+            {' '}It expires {new Date(invitation.expiresAt).toLocaleDateString()} and can be used once.</p>
+          <a href={`${location.origin}${invitation.path}`}><code>{`${location.origin}${invitation.path}`}</code></a>
+          <button className="quiet" onClick={() => void navigator.clipboard?.writeText(`${location.origin}${invitation.path}`)}>Copy link</button>
+          <button className="quiet" onClick={() => setInvitation(undefined)}>Dismiss</button>
+        </div>}
+        {requests.isPending ? <p className="muted">Loading requests…</p>
+          : requests.data?.requests.filter((item) => item.status === 'pending').length === 0
+            ? <p className="muted">No pending requests.</p>
+            : requests.data?.requests.filter((item) => item.status === 'pending').map((item) => (
+              <article className="row" key={item.id} style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+                <div style={{ flex: 1 }}><strong>{item.name}</strong> · {item.company}
+                  <div className="muted">{item.email}{item.phone ? ` · ${item.phone}` : ''} · {new Date(item.createdAt).toLocaleDateString()}</div>
+                </div>
+                <button className="primary" disabled={decide.isPending} onClick={async () => {
+                  const confirmed = await requestConfirmation({ title: `Approve ${item.name}?`,
+                    message: `This creates an active client workspace for ${item.company} and generates a single use invitation link.`,
+                    confirmLabel: 'Approve and invite' });
+                  if (confirmed) decide.mutate({ id: item.id, decision: 'approve' });
+                }}>Approve</button>
+                <button className="quiet" disabled={decide.isPending} onClick={async () => {
+                  const confirmed = await requestConfirmation({ title: `Reject ${item.name}?`,
+                    message: 'This request will be closed and no client account will be created.', confirmLabel: 'Reject request' });
+                  if (confirmed) decide.mutate({ id: item.id, decision: 'reject' });
+                }}>Reject</button>
+              </article>
+            ))}
+        {decide.error && <p className="err" role="alert">{(decide.error as Error).message}</p>}
+      </section>}
       <div className="row">
         <h2>Clients</h2>
         <span className="muted mono">{clients.length}</span>

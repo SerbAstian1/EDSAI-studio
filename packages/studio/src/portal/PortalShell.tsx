@@ -1,5 +1,5 @@
 import { useId, useState, type ReactElement } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { api, type Client } from '../api.js';
 import BrandHubSection from './sections/BrandHub.js';
@@ -11,6 +11,10 @@ import FeedbackSection from './sections/Feedback.js';
 import FilesSection from './sections/Files.js';
 import InvoicesSection from './sections/Invoices.js';
 import MessagesSection from './sections/Messages.js';
+import ClientOverview from './Overview.js';
+import ProjectsSection from './sections/Projects.js';
+import MeetingsSection from './sections/Meetings.js';
+import AccountSection from './sections/Account.js';
 
 /**
  * The portal's own shell — a numbered rail, eight sections, one client.
@@ -21,9 +25,13 @@ import MessagesSection from './sections/Messages.js';
  * mechanism this needs.
  */
 
-interface Section { id: string; label: string; render: (props: { client: Client; canWrite: boolean }) => ReactElement }
+interface Section { id: string; label: string; render: (props: {
+  client: Client; canWrite: boolean; user?: { name: string; email: string } | undefined; open: (section: string) => void;
+}) => ReactElement }
 
 const SECTIONS: Section[] = [
+  { id: 'overview', label: 'Overview', render: (p) => <ClientOverview {...p} /> },
+  { id: 'projects', label: 'Projects', render: (p) => <ProjectsSection {...p} /> },
   { id: 'documents', label: 'Documents', render: (p) => <DocumentsSection {...p} /> },
   { id: 'deliverables', label: 'Deliverables', render: (p) => <DeliverablesSection {...p} /> },
   { id: 'timeline', label: 'Timeline', render: (p) => <TimelineSection {...p} /> },
@@ -32,6 +40,8 @@ const SECTIONS: Section[] = [
   { id: 'files', label: 'Files & Assets', render: (p) => <FilesSection {...p} /> },
   { id: 'invoices', label: 'Invoices', render: (p) => <InvoicesSection {...p} /> },
   { id: 'messages', label: 'Messages', render: (p) => <MessagesSection {...p} /> },
+  { id: 'meetings', label: 'Meetings', render: (p) => <MeetingsSection {...p} /> },
+  { id: 'account', label: 'Profile & Security', render: (p) => <AccountSection user={p.user} /> },
 ];
 
 /** The one section that exists only for a client who has it. */
@@ -40,7 +50,9 @@ const BRAND_HUB: Section = {
 };
 
 export function PortalShell({ client, role }: { client: Client; role: string }): ReactElement {
-  const [active, setActive] = useState(SECTIONS[0]?.id ?? 'deliverables');
+  const queryClient = useQueryClient();
+  const session = useQuery({ queryKey: ['session'], queryFn: api.session, retry: false });
+  const [active, setActive] = useState(SECTIONS[0]?.id ?? 'overview');
   const [navOpen, setNavOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const menuId = useId();
@@ -54,6 +66,10 @@ export function PortalShell({ client, role }: { client: Client; role: string }):
   // library directly), but the check costs nothing and keeps every section's
   // write controls honest about what the session in front of it can do.
   const canWrite = role === 'editor' || role === 'brand_manager' || role === 'owner';
+  const signOut = useMutation({
+    mutationFn: api.signOut,
+    onSuccess: async () => { await queryClient.clear(); location.hash = '#/'; },
+  });
 
   return (
     <div className={`portal${section?.id === 'brand-hub' ? ' portal-brand-workspace' : ''}${collapsed ? ' portal-collapsed' : ''}`}>
@@ -100,6 +116,8 @@ export function PortalShell({ client, role }: { client: Client; role: string }):
           <div className="portal-help">
             <strong>Need help?</strong>
             <p className="muted" style={{ margin: '4px 0 0' }}>Contact your project manager anytime.</p>
+            <button type="button" className="quiet" style={{ marginTop: 12 }} disabled={signOut.isPending}
+              onClick={() => signOut.mutate()}>{signOut.isPending ? 'Signing out…' : 'Sign out'}</button>
           </div>
         </div>
       </aside>
@@ -113,7 +131,8 @@ export function PortalShell({ client, role }: { client: Client; role: string }):
           <span className="mono">{String(index + 1).padStart(2, '0')}</span>
         </div>
 
-        {section?.render({ client, canWrite })}
+        {section?.render({ client, canWrite, ...(session.data?.user ? { user: session.data.user } : {}),
+          open: (id) => { setActive(id); setNavOpen(false); } })}
       </main>
     </div>
   );

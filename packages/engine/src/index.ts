@@ -6,6 +6,7 @@ export * from './run.js';
 export * from './rescore.js';
 export * from './harness.js';
 export * from './entities.js';
+export * from './portal-auth.js';
 export * from './bootstrap.js';
 export * from './scoped.js';
 export * from './onboarding.js';
