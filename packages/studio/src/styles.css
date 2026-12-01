@@ -3031,6 +3031,19 @@ button.ghost-light:hover:not([disabled]) { background: rgba(26, 26, 26, 0.16); b
 }
 
 @media (max-width: 640px) {
+  /* The owner dashboard has five operation metrics. Keep four in a compact
+     two-column grid and make the fifth a balanced summary row instead of
+     leaving one short tile stranded at the left edge. */
+  .stat-row-admin { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-row-admin > .stat:last-child {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: calc(var(--step) * 3);
+  }
+  .stat-row-admin > .stat:last-child .label { margin: 0; }
+
   .preview-bar {
     display: grid;
     gap: calc(var(--step) * 1);

@@ -194,7 +194,7 @@ export default function Home(): ReactElement {
         {admin.isPending ? <p className="muted">Loading client operations…</p> : admin.error
           ? <p className="err" role="alert">Could not load owner metrics: {(admin.error as Error).message}</p>
           : admin.data && <>
-            <div className="stat-row">
+            <div className="stat-row stat-row-admin">
               <Stat label="Total clients" value={admin.data.totalClients} />
               <Stat label="Active clients" value={admin.data.activeClients} />
               <Stat label="Pending requests" value={admin.data.pendingRequests} />
