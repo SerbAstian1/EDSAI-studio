@@ -575,6 +575,13 @@ input[type="checkbox"], input[type="radio"], input[type="range"], input[type="co
   flex-direction: column;
   gap: var(--space-section);
 }
+.sidebar-menu-inner {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--space-section);
+}
 .mobile-nav-toggle { display: none; }
 
 .wordmark {
@@ -785,8 +792,32 @@ input[type="checkbox"], input[type="radio"], input[type="range"], input[type="co
   .mobile-nav-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mobile-nav-toggle svg:last-child { transition: transform var(--transition); }
   .mobile-nav-toggle svg:last-child.open { transform: rotate(180deg); }
-  .sidebar-menu { display: none; width: 100%; margin-top: calc(var(--step) * 3); }
-  .sidebar-menu.open { display: flex; }
+  .sidebar-menu {
+    display: grid;
+    grid-template-rows: 0fr;
+    width: 100%;
+    margin-top: 0;
+    overflow: hidden;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      grid-template-rows 260ms cubic-bezier(.2, .8, .2, 1),
+      margin-top 260ms cubic-bezier(.2, .8, .2, 1),
+      opacity 160ms ease,
+      visibility 0s linear 260ms;
+  }
+  .sidebar-menu-inner {
+    min-height: 0;
+    max-height: calc(100svh - 100px);
+    overflow-y: auto;
+  }
+  .sidebar-menu.open {
+    grid-template-rows: 1fr;
+    margin-top: calc(var(--step) * 3);
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
   .nav-group { display: grid; }
   .nav-group > .label { display: block; }
   .nav-item { padding: 8px 10px; }
@@ -840,6 +871,11 @@ input[type="checkbox"], input[type="radio"], input[type="range"], input[type="co
     display: flex; justify-content: flex-start; padding-top: calc(var(--step) * 2);
   }
   table.stacky td:not([data-label])::before { content: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-menu,
+  .mobile-nav-toggle svg:last-child { transition-duration: 0.01ms; }
 }
 
 /* Anything in a grid or flex track defaults to a min-content floor, which is
@@ -2920,19 +2956,22 @@ button.ghost-light:hover:not([disabled]) { background: rgba(26, 26, 26, 0.16); b
       calc(16px + env(safe-area-inset-right)) 12px
       calc(16px + env(safe-area-inset-left));
   }
-  .sidebar-menu { margin-top: 0; }
-  .sidebar-menu.open {
+  .sidebar-menu {
     position: absolute;
     inset: 100% 0 auto;
-    display: flex;
+    margin-top: 0;
     max-height: calc(100dvh - 64px - env(safe-area-inset-bottom));
-    overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 12px calc(16px + env(safe-area-inset-right))
-      calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
     background: var(--surface);
     border-bottom: 1px solid var(--border);
     box-shadow: var(--shadow-3);
+  }
+  .sidebar-menu-inner {
+    padding: 12px calc(16px + env(safe-area-inset-right))
+      calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  }
+  .sidebar-menu.open {
+    margin-top: 0;
   }
 
   .app-header {

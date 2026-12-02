@@ -201,6 +201,7 @@ export function Sidebar({ current, currentClientId, onOpenPalette }: {
   onOpenPalette: () => void;
 }): ReactElement {
   const [open, setOpen] = useState(false);
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches);
   const rails = useRails();
   const menuId = useId();
   const currentLabel = findSection(current)?.label
@@ -209,6 +210,14 @@ export function Sidebar({ current, currentClientId, onOpenPalette }: {
   // The same key the Clients screen and the File Library use, so the rail costs
   // no request of its own — the first of those to load fills it for all three.
   const clients = useQuery({ queryKey: ['clients'], queryFn: api.clients });
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 900px)');
+    const update = () => setMobile(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => setOpen(false), [current, currentClientId]);
 
@@ -242,37 +251,43 @@ export function Sidebar({ current, currentClientId, onOpenPalette }: {
         <RailToggle which="studio" title="studio sidebar" />
       </div>
 
-      <div id={menuId} className={`sidebar-menu${open ? ' open' : ''}`}>
-        {/* Under the wordmark rather than pinned to the bottom. Pushed down by
-            `margin-top: auto` it left a column of dead space on every screen,
-            and it is the fastest way to reach anything here — not a footer. */}
-        <button className="search" onClick={() => { setOpen(false); onOpenPalette(); }}>
-          <Search size={15} strokeWidth={1.75} aria-hidden="true" />
-          Search
-          <span className="kbd" aria-hidden="true">⌘K</span>
-        </button>
+      <div
+        id={menuId}
+        className={`sidebar-menu${open ? ' open' : ''}`}
+        inert={mobile && !open}
+      >
+        <div className="sidebar-menu-inner">
+          {/* Under the wordmark rather than pinned to the bottom. Pushed down by
+              `margin-top: auto` it left a column of dead space on every screen,
+              and it is the fastest way to reach anything here — not a footer. */}
+          <button className="search" onClick={() => { setOpen(false); onOpenPalette(); }}>
+            <Search size={15} strokeWidth={1.75} aria-hidden="true" />
+            Search
+            <span className="kbd" aria-hidden="true">⌘K</span>
+          </button>
 
-        {BLOCKS.map((block, index) => (
-          <div
-            key={block.id}
-            className="nav-block"
-            data-studio-only={block.kind === 'sections' && block.studioOnly ? 'true' : undefined}
-          >
-            {index > 0 && <hr className="nav-rule" aria-hidden="true" />}
-            {block.kind === 'sections' && (
-              <Sections block={block} current={current} onNavigate={() => setOpen(false)} />
-            )}
-            {block.kind === 'clients' && (
-              <ClientBlock
-                block={block}
-                clients={clients.data}
-                currentClientId={currentClientId}
-                onNavigate={() => setOpen(false)}
-              />
-            )}
-            {block.kind === 'account' && <AccountBlock block={block} onNavigate={() => setOpen(false)} />}
-          </div>
-        ))}
+          {BLOCKS.map((block, index) => (
+            <div
+              key={block.id}
+              className="nav-block"
+              data-studio-only={block.kind === 'sections' && block.studioOnly ? 'true' : undefined}
+            >
+              {index > 0 && <hr className="nav-rule" aria-hidden="true" />}
+              {block.kind === 'sections' && (
+                <Sections block={block} current={current} onNavigate={() => setOpen(false)} />
+              )}
+              {block.kind === 'clients' && (
+                <ClientBlock
+                  block={block}
+                  clients={clients.data}
+                  currentClientId={currentClientId}
+                  onNavigate={() => setOpen(false)}
+                />
+              )}
+              {block.kind === 'account' && <AccountBlock block={block} onNavigate={() => setOpen(false)} />}
+            </div>
+          ))}
+        </div>
       </div>
     </aside>
   );
