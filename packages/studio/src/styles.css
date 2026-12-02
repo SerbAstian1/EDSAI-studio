@@ -356,8 +356,8 @@ button {
               box-shadow var(--transition);
   position: relative;
   isolation: isolate;
-  --button-dither-color: currentColor;
-  --button-dither-secondary: transparent;
+  --button-dither-color: var(--text-secondary);
+  --button-dither-secondary: var(--text-muted);
 }
 button:hover:not([disabled]) { border-color: var(--text-secondary); box-shadow: var(--shadow-1); }
 
@@ -375,7 +375,7 @@ button:not([disabled])::before,
   opacity: 0;
   background-image:
     radial-gradient(circle, var(--button-dither-color, currentColor) 1px, transparent 1.2px),
-    radial-gradient(circle, var(--button-dither-secondary) 1px, transparent 1.2px);
+    radial-gradient(circle, var(--button-dither-secondary, var(--text-muted)) 1px, transparent 1.2px);
   background-size: 5px 5px, 5px 5px;
   background-position: 0 0, 2.5px 2.5px;
   mask-image: radial-gradient(ellipse 50% 100% at var(--dither-x, 50%) var(--dither-y, 50%), #000 0 62%, transparent 100%);
@@ -1622,7 +1622,8 @@ button.choice.chosen {
 .nav-item {
   position: relative;
   isolation: isolate;
-  --button-dither-color: currentColor;
+  --button-dither-color: var(--text-secondary);
+  --button-dither-secondary: var(--text-muted);
 }
 
 /* — sidebar blocks ——————————————————————————————————————————————————— */
