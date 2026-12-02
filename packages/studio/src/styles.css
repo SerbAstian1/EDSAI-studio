@@ -515,11 +515,21 @@ input[type="checkbox"], input[type="radio"], input[type="range"], input[type="co
 .sidebar[data-collapsed="true"] .nav-more-summary,
 .sidebar[data-collapsed="true"] .nav-client-name,
 .sidebar[data-collapsed="true"] .nav-item > .phase { display: none; }
-/* The search button keeps its glyph and loses its label, so the icon has to be
-   centred and the shortcut hint has to go — a `⌘K` badge on a 52px rail is
-   wider than the rail. */
-.sidebar[data-collapsed="true"] .search { justify-content: center; padding-inline: 0; }
-.sidebar[data-collapsed="true"] .search .kbd { display: none; }
+/* The search button keeps its glyph while its label and shortcut slide away. */
+.sidebar[data-collapsed="true"] .search { justify-content: center; padding-inline: 0; gap: 0; }
+.sidebar[data-collapsed="true"] .search-label {
+  max-width: 0;
+  opacity: 0;
+  transform: translateX(-5px);
+  margin: 0;
+}
+.sidebar[data-collapsed="true"] .search .kbd {
+  max-width: 0;
+  opacity: 0;
+  padding-inline: 0;
+  border-width: 0;
+  margin: 0;
+}
 .sidebar[data-collapsed="true"] .nav-item { justify-content: center; padding-inline: 0; }
 /* `font-size: 0` is the only way to hide a bare text node, and it is undone here
    for the two things that are text *inside* an icon-sized box and would otherwise
@@ -599,12 +609,33 @@ input[type="checkbox"], input[type="radio"], input[type="range"], input[type="co
   align-items: center;
   gap: 8px;
   width: 100%;
-  
+  min-width: 0;
+  min-height: var(--control);
+  overflow: hidden;
+  white-space: nowrap;
   color: var(--text-muted);
   background: none;
+  transition: color var(--transition), background var(--transition), padding var(--transition), gap var(--transition);
 }
 .sidebar .search:hover:not([disabled]) { color: var(--text-primary); }
-.sidebar .search .kbd { margin-left: auto; }
+.sidebar .search svg { flex: none; }
+.sidebar .search-label {
+  display: inline-block;
+  max-width: 6rem;
+  overflow: hidden;
+  opacity: 1;
+  text-overflow: clip;
+  white-space: nowrap;
+  transform: translateX(0);
+  transition: max-width 220ms cubic-bezier(.2, .8, .2, 1), opacity 140ms ease, transform 220ms cubic-bezier(.2, .8, .2, 1), margin 220ms cubic-bezier(.2, .8, .2, 1);
+}
+.sidebar .search .kbd {
+  display: inline-block;
+  margin-left: auto;
+  max-width: 4rem;
+  overflow: hidden;
+  transition: max-width 180ms ease, opacity 130ms ease, padding 180ms ease, border-width 180ms ease, margin 180ms ease;
+}
 
 .nav-group { display: grid; gap: 1px; }
 .nav-group > .label { margin-bottom: calc(var(--step) * 1.5); }
@@ -866,6 +897,9 @@ input[type="checkbox"], input[type="radio"], input[type="range"], input[type="co
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar-menu,
+  .sidebar .search,
+  .sidebar .search-label,
+  .sidebar .search .kbd,
   .mobile-nav-toggle svg:last-child { transition-duration: 0.01ms; }
 }
 
@@ -2986,7 +3020,9 @@ button.ghost-light:hover:not([disabled]) { background: rgba(26, 26, 26, 0.16); b
   .sidebar[data-collapsed="true"] .nav-client-name,
   .sidebar[data-collapsed="true"] .nav-item > .phase,
   .sidebar[data-collapsed="true"] .search .kbd { display: revert; }
-  .sidebar[data-collapsed="true"] .search { justify-content: flex-start; padding-inline: var(--step); }
+  .sidebar[data-collapsed="true"] .search { justify-content: flex-start; padding-inline: var(--step); gap: 8px; }
+  .sidebar[data-collapsed="true"] .search-label { max-width: 6rem; margin: 0; opacity: 1; transform: none; }
+  .sidebar[data-collapsed="true"] .search .kbd { max-width: 4rem; margin-left: auto; padding: 2px 5px; border-width: 1px; opacity: 1; }
   .sidebar[data-collapsed="true"] .nav-item { justify-content: flex-start; padding-inline: calc(var(--step) * 2); font-size: 14px; }
   .client-sidebar[data-collapsed="true"] { padding: calc(var(--step) * 2) var(--space-page) calc(var(--step) * 2); }
   .client-sidebar[data-collapsed="true"] .client-sidebar-toggle,

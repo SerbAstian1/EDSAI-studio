@@ -144,9 +144,10 @@ export const SECTIONS: readonly Section[] = [
  *
  * `studioOnly` is the rail's half of the client-view toggle. A client has no
  * Home, no pipeline, no calendar and no leads, so a preview that left them on
- * screen was not a preview of anything they would ever be shown. The client
- * block and the account block are kept: the first is the page being previewed,
- * and the second is how the person looking turns the eye back.
+ * screen was not a preview of anything they would ever be shown. The studio's
+ * all-clients list is also hidden in that mode; a client-scoped workspace rail
+ * identifies only the selected client. The account block stays so the person
+ * looking can switch back to the studio view.
  */
 export type Block =
   | {

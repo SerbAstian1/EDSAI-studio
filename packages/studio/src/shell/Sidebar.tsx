@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type ReactElement } from 'react';
 import { ChevronDown, LogOut, Menu, Search } from 'lucide-react';
 import { api, type Client } from '../api.js';
 import { ClientIdentity, initialsOf } from '../components/ClientIdentity.js';
+import { useViewMode } from '../viewMode.js';
 import {
   BLOCKS, findSection, sectionsIn, type Block, type Section,
 } from './navigation.js';
@@ -202,6 +203,7 @@ export function Sidebar({ current, currentClientId, onOpenPalette }: {
 }): ReactElement {
   const [open, setOpen] = useState(false);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches);
+  const { clientView } = useViewMode();
   const rails = useRails();
   const menuId = useId();
   const currentLabel = findSection(current)?.label
@@ -209,7 +211,7 @@ export function Sidebar({ current, currentClientId, onOpenPalette }: {
 
   // The same key the Clients screen and the File Library use, so the rail costs
   // no request of its own — the first of those to load fills it for all three.
-  const clients = useQuery({ queryKey: ['clients'], queryFn: api.clients });
+  const clients = useQuery({ queryKey: ['clients'], queryFn: api.clients, enabled: !clientView });
 
   useEffect(() => {
     const query = window.matchMedia('(max-width: 900px)');
@@ -260,13 +262,18 @@ export function Sidebar({ current, currentClientId, onOpenPalette }: {
           {/* Under the wordmark rather than pinned to the bottom. Pushed down by
               `margin-top: auto` it left a column of dead space on every screen,
               and it is the fastest way to reach anything here — not a footer. */}
-          <button className="search" onClick={() => { setOpen(false); onOpenPalette(); }}>
+          <button
+            className="search"
+            title="Search"
+            aria-label="Search clients, projects, stages, and tasks"
+            onClick={() => { setOpen(false); onOpenPalette(); }}
+          >
             <Search size={15} strokeWidth={1.75} aria-hidden="true" />
-            Search
+            <span className="search-label" aria-hidden="true">Search</span>
             <span className="kbd" aria-hidden="true">⌘K</span>
           </button>
 
-          {BLOCKS.map((block, index) => (
+          {BLOCKS.filter((block) => !clientView || block.kind !== 'clients').map((block, index) => (
             <div
               key={block.id}
               className="nav-block"

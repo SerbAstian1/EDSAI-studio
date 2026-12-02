@@ -332,7 +332,6 @@ function Shell(): ReactElement {
   const rails = useRails();
   const figmaBack = useFigmaReturn();
   const figmaAdvice = returnAdvice(figmaBack);
-  useRunStream(route.runId);
 
   const tabs = route.runId
     ? [
@@ -349,6 +348,8 @@ function Shell(): ReactElement {
    * offer ten ways to leave the page you are on.
    */
   const clientId = route.screen === 'client' ? route.clientId : undefined;
+  const previewNeedsClient = clientView && !clientId;
+  useRunStream(previewNeedsClient ? undefined : route.runId);
 
   const screen = (
     <Suspense fallback={<LoadingOverlay label="Loading workspace…" />}>
@@ -406,7 +407,7 @@ function Shell(): ReactElement {
             designer who comes back from Figma should find it attached to the
             screen they left, not floating over whatever they have since
             navigated to. */}
-        {figmaAdvice && (
+        {!previewNeedsClient && figmaAdvice && (
           <p className="figma-return" role="status">
             <strong>{figmaAdvice.title}</strong> {figmaAdvice.detail}
           </p>
@@ -415,7 +416,7 @@ function Shell(): ReactElement {
         {/* Every screen names itself in its own heading, so a second title
             here was the same word twice. The bar earns its place only on a
             run, where it carries the run id and the four stages of it. */}
-        {route.runId && (
+        {!previewNeedsClient && route.runId && (
           <header className="topbar">
             <h1>{TITLES[route.screen]}</h1>
             <span className="mono muted">{route.runId}</span>
@@ -428,7 +429,14 @@ function Shell(): ReactElement {
           </header>
         )}
 
-        {clientId
+        {previewNeedsClient ? (
+          <main className="content">
+            <div className="empty client-preview-prompt" role="status">
+              <p className="editorial">Open a client workspace to preview it.</p>
+              <p>Switch back to studio view, open the client workspace you want to preview, then switch to client view.</p>
+            </div>
+          </main>
+        ) : clientId
           ? <ClientWorkspace clientId={clientId} tab={route.tab}>{screen}</ClientWorkspace>
           : <main className="content" data-screen={route.screen}>{screen}</main>}
       </div>
