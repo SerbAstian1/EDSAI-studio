@@ -102,7 +102,7 @@ export function ClientWorkspaceSidebar({
 
   return (
     <aside
-      className={`client-sidebar${rails.focus ? ' rail-away' : ''}`}
+      className="client-sidebar"
       data-collapsed={rails.client === 'closed' ? 'true' : undefined}
     >
       <div className="client-sidebar-head">

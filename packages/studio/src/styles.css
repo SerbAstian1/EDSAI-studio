@@ -475,7 +475,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], input[type="co
 
 .shell {
   display: grid;
-  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  grid-template-columns: minmax(0, var(--sidebar-w)) minmax(0, 1fr);
   min-height: 100vh;
   transition: grid-template-columns var(--transition);
 }
@@ -493,22 +493,11 @@ input[type="checkbox"], input[type="radio"], input[type="range"], input[type="co
  * to lose the map as well. The state lives on the *shell*, not on the rail, so
  * the column widths are one variable per rail rather than a `:has()` in four
  * places — and so the fixed status bar can be told about it here. */
-.shell[data-studio-rail="closed"] { grid-template-columns: var(--rail-w) minmax(0, 1fr); --shell-inset: var(--rail-w); }
+.shell[data-studio-rail="closed"] { grid-template-columns: minmax(0, var(--rail-w)) minmax(0, 1fr); --shell-inset: var(--rail-w); }
 .shell[data-workspace="client"][data-studio-rail="closed"] { --shell-inset: calc(var(--rail-w) + var(--client-sidebar-w)); }
 .shell[data-workspace="client"][data-client-rail="closed"] { --shell-inset: calc(var(--sidebar-w) + var(--client-rail-w)); }
 .shell[data-workspace="client"][data-studio-rail="closed"][data-client-rail="closed"] { --shell-inset: calc(var(--rail-w) + var(--client-rail-w)); }
 .workspace[data-client-rail="closed"] { grid-template-columns: var(--client-rail-w) minmax(0, 1fr); }
-.shell[data-studio-rail="closed"][data-workspace="client"][data-focus="true"] { --shell-inset: 0; }
-.shell[data-workspace="client"][data-focus="true"] .workspace[data-client-rail="closed"] { --shell-inset: var(--client-sidebar-w); }
-
-/* Focus mode puts both rails away entirely and takes their columns with them, so
- * a deck gets the whole window rather than the whole window less two hundred
- * pixels. It is a state on the shell rather than on either rail, which is why one
- * control can do both — and why it can still be undone when both are gone. */
-.shell-focus { grid-template-columns: 0 minmax(0, 1fr); --shell-inset: 0; }
-.shell-focus .sidebar, .shell-focus .client-sidebar { display: none; }
-.workspace[data-focus="true"] { grid-template-columns: minmax(0, 1fr); }
-
 .rail-toggle {
   display: inline-flex; align-items: center; justify-content: center;
   width: 26px; height: 26px; padding: 0;
@@ -517,7 +506,6 @@ input[type="checkbox"], input[type="radio"], input[type="range"], input[type="co
 }
 .rail-toggle:hover { color: var(--text-primary); border-color: var(--border); }
 .rail-toggle[aria-pressed="false"] { color: var(--text-primary); }
-.rail-focus[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 
 .sidebar[data-collapsed="true"] { padding-inline: calc(var(--step) * 1.5); overflow-x: hidden; }
 .sidebar[data-collapsed="true"] .sidebar-head { align-items: center; gap: var(--step); }
@@ -553,6 +541,9 @@ input[type="checkbox"], input[type="radio"], input[type="range"], input[type="co
 .client-sidebar[data-collapsed="true"] .nav-item .glyph { width: 16px; height: 16px; }
 
 .sidebar {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   background: var(--surface);
   border-right: 1px solid var(--border);
   /* Top padding matches the header's, and the wordmark is one control tall,

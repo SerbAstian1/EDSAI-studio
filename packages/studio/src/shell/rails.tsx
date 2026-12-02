@@ -1,7 +1,7 @@
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactElement, type ReactNode,
+  createContext, useCallback, useContext, useMemo, useState, type ReactElement, type ReactNode,
 } from 'react';
-import { Columns2, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
 /**
  * The two rails, and the state they share.
@@ -13,20 +13,10 @@ import { Columns2, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
  * works with the client rail closed has said so once and should not have to say
  * it on every screen.
  *
- * **The state lives here rather than in either rail** for two reasons that are
- * both load-bearing. First, the two rails are rendered by different components
- * in different parts of the tree — the studio rail by `App`, the client rail by
- * `ClientWorkspace` — and a "focus mode" that has to reach into both cannot be a
- * local `useState`. Second, the responsive rules need the same two bits: a rail
- * that is collapsed on a laptop is a drawer on a phone, and a component deciding
- * that from its own `matchMedia` would disagree with the layout that contains it
- * about which one it is.
- *
- * **Focus mode is a third state, not the absence of both.** It is one control
- * that puts the two rails away and says so, and it restores whatever each rail
- * was beforehand. Collapsing both by hand and calling that focus would mean
- * remembering which of them was already closed, and a presenter who then
- * pressed Escape would get back an interface they had not chosen.
+ * **The state lives here rather than in either rail** because the two rails are
+ * rendered by different components in different parts of the tree — the studio
+ * rail by `App`, the client rail by `ClientWorkspace` — and their responsive
+ * layouts need to read the same remembered preferences.
  */
 
 /** A remembered per-rail preference. `null` before anything is stored. */
@@ -77,12 +67,8 @@ function write(state: Stored): void {
 export interface Rails {
   studio: RailState;
   client: RailState;
-  /** Both rails away, whatever they were. */
-  focus: boolean;
   setRail: (which: 'studio' | 'client', state: RailState) => void;
   toggleRail: (which: 'studio' | 'client') => void;
-  setFocus: (on: boolean) => void;
-  toggleFocus: () => void;
 }
 
 const RailsContext = createContext<Rails | null>(null);
@@ -92,7 +78,6 @@ export function RailsProvider({ children }: { children: ReactNode }): ReactEleme
   // fails loudly in development instead of silently getting rails that do
   // nothing.
   const [stored, setStored] = useState<Stored>(read);
-  const [focus, setFocus] = useState(false);
 
   const setRail = useCallback((which: 'studio' | 'client', state: RailState) => {
     setStored((was) => {
@@ -113,32 +98,9 @@ export function RailsProvider({ children }: { children: ReactNode }): ReactEleme
   const value = useMemo<Rails>(() => ({
     studio: stored.studio,
     client: stored.client,
-    focus,
     setRail,
     toggleRail,
-    setFocus,
-    toggleFocus: () => setFocus((f) => !f),
-  }), [stored, focus, setRail, toggleRail]);
-
-  useEffect(() => {
-    // Escape is the universal way out of a mode that took over the screen, and
-    // it costs nothing to honour. It is bound on the document rather than on a
-    // control so it works wherever focus happens to be — except in a field,
-    // where Escape belongs to the field.
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' && event.key !== '`') return;
-      const target = event.target as HTMLElement | null;
-      if (target && /^(input|textarea|select)$/i.test(target.tagName)) return;
-      if (event.key === '`') {
-        event.preventDefault();
-        setFocus((f) => !f);
-        return;
-      }
-      setFocus(false);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }), [stored, setRail, toggleRail]);
 
   return <RailsContext.Provider value={value}>{children}</RailsContext.Provider>;
 }
@@ -177,24 +139,6 @@ export function RailToggle({ which, title }: { which: 'studio' | 'client'; title
     >
       <Icon size={15} strokeWidth={1.75} aria-hidden="true" />
       <span className="sr-only">{closed ? `Show the ${title}` : `Hide the ${title}`}</span>
-    </button>
-  );
-}
-
-/** The one control that puts both rails away at once. */
-export function FocusToggle(): ReactElement {
-  const rails = useRails();
-  return (
-    <button
-      type="button"
-      className="rail-toggle rail-focus"
-      aria-pressed={rails.focus}
-      aria-label={rails.focus ? 'Show the sidebars' : 'Hide both sidebars'}
-      title={rails.focus ? 'Show the sidebars (Esc)' : 'Hide both sidebars (`)'}
-      onClick={() => rails.toggleFocus()}
-    >
-      <Columns2 size={15} strokeWidth={1.75} aria-hidden="true" />
-      <span className="sr-only">{rails.focus ? 'Show the sidebars' : 'Hide both sidebars'}</span>
     </button>
   );
 }

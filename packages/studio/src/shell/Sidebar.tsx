@@ -230,7 +230,7 @@ export function Sidebar({ current, currentClientId, onOpenPalette }: {
    */
   return (
     <aside
-      className={`sidebar${rails.focus ? ' rail-away' : ''}`}
+      className="sidebar"
       data-collapsed={rails.studio === 'closed' ? 'true' : undefined}
     >
       <div className="sidebar-head">

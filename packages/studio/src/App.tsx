@@ -14,7 +14,7 @@ import { ClientWorkspace } from './shell/ClientWorkspace.js';
 import { CommandPalette, useCommandPalette } from './shell/CommandPalette.js';
 import { Gate } from './shell/Gate.js';
 import { PLANNED_ROUTES } from './shell/navigation.js';
-import { FocusToggle, RailsProvider, useRails } from './shell/rails.js';
+import { RailsProvider, useRails } from './shell/rails.js';
 import { returnAdvice, useFigmaReturn } from './figmaDiscovery.js';
 import { ViewModeProvider, useViewMode } from './viewMode.js';
 import { AppErrorBoundary } from './components/AppErrorBoundary.js';
@@ -385,12 +385,11 @@ function Shell(): ReactElement {
 
   return (
     <div
-      className={`shell${rails.focus ? ' shell-focus' : ''}`}
+      className="shell"
       data-view={clientView ? 'client' : 'studio'}
       data-workspace={clientId ? 'client' : undefined}
       data-studio-rail={rails.studio}
       data-client-rail={clientId ? rails.client : undefined}
-      data-focus={rails.focus ? 'true' : undefined}
     >
       <Sidebar
         current={activeSection(route)}
@@ -399,10 +398,7 @@ function Shell(): ReactElement {
       />
 
       <div className="main">
-        {/* Focus mode is offered from the bar that is always there, rather than
-            from either rail: it is the one control that has to be reachable when
-            both rails are away, or it could not undo itself. */}
-        <Header onOpenPalette={() => palette.setOpen(true)} railControl={<FocusToggle />} />
+        <Header onOpenPalette={() => palette.setOpen(true)} />
 
         {/* Where a Figma connection left off. Rendered here rather than pushed
             through the notice bus because it is a fact about where this page
