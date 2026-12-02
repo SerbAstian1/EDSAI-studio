@@ -258,6 +258,7 @@ export interface Editor {
   verdict: Verdict;
   run: (command: Command | Command[]) => void;
   dispatch: (action: EditorAction) => void;
+  load: (doc: CanvasDocument, note?: string) => void;
   undo: () => void;
   redo: () => void;
   select: (ids: string[]) => void;
@@ -448,6 +449,7 @@ export function useEditor(
     verdict: useMemo(() => judge(state.doc, rules), [state.doc, rules]),
     run,
     dispatch,
+    load,
     undo: () => dispatch({ type: 'undo' }),
     redo: () => dispatch({ type: 'redo' }),
     select: (ids) => dispatch({ type: 'select', ids }),

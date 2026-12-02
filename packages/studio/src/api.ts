@@ -550,6 +550,16 @@ export interface CanvasDocument {
   version: 1;
   artboard: Artboard;
   nodes: CanvasNode[];
+  /** Pages are optional when opening documents created before multi-page files. */
+  pages?: CanvasPage[];
+  activePageId?: string;
+}
+
+export interface CanvasPage {
+  id: string;
+  name: string;
+  artboard: Artboard;
+  nodes: CanvasNode[];
 }
 
 /**

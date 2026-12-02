@@ -271,8 +271,18 @@ export const Artboard = z.object({
 }).default({});
 export type Artboard = z.infer<typeof Artboard>;
 
+/** A named design page that owns one artboard and its layers. */
+export const DesignPage = z.object({
+  id: z.string().min(1).max(80),
+  name: z.string().min(1).max(80),
+  artboard: Artboard.default({}),
+  nodes: z.array(DesignNode).max(400).default([]),
+});
+export type DesignPage = z.infer<typeof DesignPage>;
+
 /**
- * A whole design: one artboard and its layers.
+ * A whole design: a multi-page file, with the active page mirrored at the root
+ * for compatibility with the first single-artboard editor format.
  *
  * `version` is written on every save and read on every open, so a document that
  * a later release has to restructure is recognisable rather than guessed at.
@@ -286,6 +296,8 @@ export const DesignDocument = z.object({
   version: z.literal(DESIGN_VERSION).default(DESIGN_VERSION),
   artboard: Artboard.default({}),
   nodes: z.array(DesignNode).max(400).default([]),
+  pages: z.array(DesignPage).max(24).default([]),
+  activePageId: z.string().min(1).max(80).optional(),
 });
 export type DesignDocument = z.infer<typeof DesignDocument>;
 
@@ -313,7 +325,8 @@ export function assetsInDesign(configuration: unknown): string[] | undefined {
   const parsed = DesignDocument.safeParse(configuration);
   if (!parsed.success) return undefined;
   const ids = new Set<string>();
-  for (const node of parsed.data.nodes) {
+  const nodes = [...parsed.data.nodes, ...parsed.data.pages.flatMap((page) => page.nodes)];
+  for (const node of nodes) {
     if (!ASSET_TYPES.has(node.type)) continue;
     ids.add((node.properties as { assetId: string }).assetId);
   }

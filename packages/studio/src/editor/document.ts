@@ -45,7 +45,9 @@ export function defaultEffects(): CanvasEffects {
 
 /** A blank sheet at a chosen size. */
 export function blankDocument(width: number, height: number, background = '#FFFCF7'): CanvasDocument {
-  return { version: 1, artboard: { width, height, background }, nodes: [] };
+  const artboard = { width, height, background };
+  const page = { id: 'page-1', name: 'Page 1', artboard, nodes: [] };
+  return { version: 1, artboard, nodes: [], pages: [page], activePageId: page.id };
 }
 
 /** The parts of a node that are the same whatever it is. */
@@ -184,7 +186,9 @@ function text(value: string, max: number, fallback = ''): string {
  * about a number nobody was looking at. Clamping silently would be its own
  * problem, so `normalise` returns what it changed and the top bar says so.
  */
-export function normalise(doc: CanvasDocument): { doc: CanvasDocument; clamped: number } {
+function normaliseSurface(doc: Pick<CanvasDocument, 'artboard' | 'nodes'>): {
+  artboard: CanvasDocument['artboard']; nodes: CanvasNode[]; clamped: number;
+} {
   let clamped = 0;
   const fixed = (value: number, range: readonly [number, number]): number => {
     const out = clamp(value, range);
@@ -343,7 +347,62 @@ export function normalise(doc: CanvasDocument): { doc: CanvasDocument; clamped: 
         break;
     }
   }
-  return { doc: { version: 1, artboard, nodes }, clamped };
+  return { artboard, nodes, clamped };
+}
+
+/** Normalize every page and keep the active one mirrored at the document root. */
+export function normalise(doc: CanvasDocument): { doc: CanvasDocument; clamped: number } {
+  const savedPages = Array.isArray(doc.pages)
+    ? doc.pages.filter((page) => page && typeof page.id === 'string' && typeof page.name === 'string'
+      && page.artboard && Array.isArray(page.nodes))
+    : [];
+  const sourcePages = savedPages.length > 0
+    ? savedPages.slice(0, 24)
+    : [{ id: 'page-1', name: 'Page 1', artboard: doc.artboard, nodes: doc.nodes }];
+  const activePageId = sourcePages.some((page) => page.id === doc.activePageId)
+    ? doc.activePageId as string
+    : sourcePages[0]!.id;
+  let clamped = 0;
+  const pages = sourcePages.map((page) => {
+    // While editing, the root is current and the page snapshot catches up here.
+    const source = page.id === activePageId ? doc : page;
+    const result = normaliseSurface(source);
+    clamped += result.clamped;
+    return {
+      id: text(page.id, 80, `page-${sourcePages.indexOf(page) + 1}`),
+      name: text(page.name, 80, `Page ${sourcePages.indexOf(page) + 1}`),
+      artboard: result.artboard,
+      nodes: result.nodes,
+    };
+  });
+  const active = pages.find((page) => page.id === activePageId) ?? pages[0]!;
+  return {
+    doc: { version: 1, artboard: active.artboard, nodes: active.nodes, pages, activePageId: active.id },
+    clamped,
+  };
+}
+
+/** Switch the root view to another page while preserving the complete file. */
+export function activatePage(doc: CanvasDocument, pageId: string): CanvasDocument {
+  const current = normalise(doc).doc;
+  const page = current.pages?.find((entry) => entry.id === pageId);
+  if (!page) return current;
+  return { ...current, activePageId: page.id, artboard: page.artboard, nodes: page.nodes };
+}
+
+/** Add a blank page using the current page's dimensions and background. */
+export function addPage(doc: CanvasDocument): CanvasDocument {
+  const current = normalise(doc).doc;
+  const pages = current.pages ?? [];
+  if (pages.length >= 24) return current;
+  const id = globalThis.crypto?.randomUUID?.() ?? `page-${Date.now().toString(36)}-${pages.length}`;
+  const page = {
+    id,
+    name: `Page ${pages.length + 1}`,
+    artboard: { ...current.artboard },
+    nodes: [],
+  };
+  return activatePage({ ...current, pages: [...pages, page] }, id);
 }
 
 /* ------------------------------------------------------------------- reading */

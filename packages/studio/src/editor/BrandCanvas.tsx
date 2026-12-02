@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Check, Download, Frame, FolderPlus, Hand, Redo2, Save, Shapes, Trash2,
-  TriangleAlert, Type as TypeIcon, Undo2, Ungroup, X,
+  Plus, TriangleAlert, Type as TypeIcon, Undo2, Ungroup, X,
 } from 'lucide-react';
 import type { Asset, BrandProject, CanvasDocument, CanvasNode } from '../api.js';
 import { api } from '../api.js';
@@ -10,7 +10,7 @@ import type { ToolProps } from '../components/brandModules.js';
 import { allowedColors, allowedExports, colorPolicyOf } from '../components/brandModules.js';
 import { brandColours, brandFonts } from '../components/toolkit.js';
 import { addNodes, patchNodes } from './commands.js';
-import { blankDocument, makeNode, normalise } from './document.js';
+import { activatePage, addPage, blankDocument, makeNode, normalise } from './document.js';
 import { documentFromTemplate, FALLBACK_BRAND, type DesignSize, type DesignTemplate, type TemplateBrand } from './templates.js';
 import { hrefFor, summarise, useEditor, type Editor } from './useEditor.js';
 import { useAutosave, type AutosaveState } from './save.js';
@@ -108,7 +108,7 @@ export default function BrandCanvas(props: ToolProps): ReactElement {
     if (!savedId) throw new Error('This design has not been saved yet.');
     await api.updateBrandProject(savedId, {
       name: name.trim() || 'Untitled design',
-      configuration: doc,
+      configuration: normalise(doc).doc,
     });
   }, [name, savedId]);
 
@@ -262,6 +262,42 @@ export default function BrandCanvas(props: ToolProps): ReactElement {
         onExport={() => setExporting(true)}
         onClose={onClose}
       />
+
+      <nav className="cv-pages" aria-label="Design pages">
+        {(editor.doc.pages ?? []).map((page) => (
+          <button
+            key={page.id}
+            type="button"
+            className="cv-pages__tab"
+            aria-current={editor.doc.activePageId === page.id ? 'page' : undefined}
+            onClick={() => {
+              if (editor.doc.activePageId === page.id) return;
+              const next = activatePage(editor.doc, page.id);
+              editor.load(next, `Opened ${page.name}`);
+              autosave.note(next, { force: true });
+              setTool('select');
+            }}
+          >
+            {page.name}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="cv-pages__add"
+          disabled={(editor.doc.pages?.length ?? 0) >= 24}
+          onClick={() => {
+            const next = addPage(editor.doc);
+            if (next.activePageId === editor.doc.activePageId) return;
+            editor.load(next, 'New page');
+            autosave.note(next, { force: true });
+            setTool('select');
+          }}
+          aria-label="Add page"
+          title="Add page"
+        >
+          <Plus size={14} />
+        </button>
+      </nav>
 
       <div className="cv-body">
         <ToolRail
