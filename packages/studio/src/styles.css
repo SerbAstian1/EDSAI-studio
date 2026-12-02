@@ -354,8 +354,37 @@ button {
   gap: calc(var(--step) * 1.5);
   transition: background var(--transition), border-color var(--transition),
               box-shadow var(--transition);
+  position: relative;
+  isolation: isolate;
+  --button-dither-color: currentColor;
 }
 button:hover:not([disabled]) { border-color: var(--text-secondary); box-shadow: var(--shadow-1); }
+
+/* A half-width halftone patch tracks the pointer instead of washing the whole
+   control in a new colour. The dot colour follows the control's ink by default;
+   filled orange actions use the brand orange explicitly. */
+button:not([disabled])::before,
+.nav-item:not(.pending)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background-image: radial-gradient(circle, var(--button-dither-color, currentColor) 1px, transparent 1.2px);
+  background-size: 5px 5px;
+  mask-image: radial-gradient(ellipse 50% 100% at var(--dither-x, 50%) var(--dither-y, 50%), #000 0 62%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 50% 100% at var(--dither-x, 50%) var(--dither-y, 50%), #000 0 62%, transparent 100%);
+  transition: opacity 150ms ease-out;
+}
+button.dither-active:not([disabled])::before,
+.nav-item.dither-active:not(.pending)::before { opacity: 0.34; }
+button.primary { --button-dither-color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  button::before, .nav-item::before { transition: none; }
+}
 
 /* Charcoal on orange, not white on orange. Measured: 5.11:1 against 3.41:1.
    The one control that rests with depth: it is the action, and it should
@@ -1583,6 +1612,12 @@ button.choice.chosen {
 }
 .nav-item-button:hover:not([disabled]) { border-color: transparent; }
 
+.nav-item {
+  position: relative;
+  isolation: isolate;
+  --button-dither-color: currentColor;
+}
+
 /* — sidebar blocks ——————————————————————————————————————————————————— */
 
 /* The rail is a stack of blocks, not one long list: the destinations you go
@@ -2555,6 +2590,7 @@ button.ghost-light:hover:not([disabled]) { background: rgba(26, 26, 26, 0.16); b
 }
 .portal-nav-item:hover { color: var(--text-primary); background: var(--surface-elevated); }
 .portal-nav-item[aria-current="page"] {
+  --button-dither-color: var(--accent);
   color: var(--accent-on);
   background: var(--accent);
   font-weight: 500;

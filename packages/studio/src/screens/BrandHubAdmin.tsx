@@ -20,11 +20,11 @@ import { brandRulesOf, moduleIcon, servedByBrand } from '../components/brandModu
 /**
  * The studio's side of a client's Brand Hub.
  *
- * Four decisions live here and nowhere else: whether the client has a hub at
- * all, what the brand *is*, which modules that buys them, and what those
- * modules let them change. Everything the hub *shows* — colours, type, files —
- * is managed where it already was (the Brand tab, the Files panel), because a
- * second place to approve a file is a second place for it to be wrong.
+ * The hub's service status and paid entitlement, the brand *identity*, the
+ * modules the client gets, and what those modules let them change live here.
+ * Everything the hub *shows* — colours, type, files — is managed where it
+ * already was (the Brand tab, the Files panel), because a second place to
+ * approve a file is a second place for it to be wrong.
  *
  * The order of the screen is the order of the argument. A designer describes
  * the brand first, because the description is what narrows the modules; they
@@ -68,10 +68,11 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
 
   const refresh = (): void => {
     void queryClient.invalidateQueries({ queryKey: ['brand-hub', clientId] });
+    void queryClient.invalidateQueries({ queryKey: ['brand-hubs'] });
     void queryClient.invalidateQueries({ queryKey: ['brand-projects', clientId] });
   };
   const set = useMutation({
-    mutationFn: (input: { status?: BrandHubStatus; tools?: string[]; dna?: Partial<BrandDna>; config?: BrandHubConfig }) =>
+    mutationFn: (input: { status?: BrandHubStatus; paid?: boolean; tools?: string[]; dna?: Partial<BrandDna>; config?: BrandHubConfig }) =>
       api.setBrandHub(clientId, input),
     onSuccess: refresh,
   });
@@ -179,11 +180,23 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
       </div>
 
       <div className="card stack">
-        <span className="label">Status</span>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={record.paid}
+            disabled={busy}
+            onChange={(event) => set.mutate({ paid: event.currentTarget.checked })}
+          />
+          <span>
+            <strong>Paid Brand Hub service — always on</strong>
+            <span className="why">Keep this client's Brand Hub active as part of their paid service. Turn this off before suspending or closing the Hub.</span>
+          </span>
+        </label>
+        <span className="label">Availability</span>
         {STATUS.map((s) => (
           <label key={s.id} className="choice">
             <input type="radio" name="hub-status" value={s.id} checked={record.status === s.id}
-                   disabled={busy} onChange={() => set.mutate({ status: s.id })} />
+                   disabled={busy || record.paid} onChange={() => set.mutate({ status: s.id })} />
             <span><strong>{s.label}</strong><span className="why">{s.detail}</span></span>
           </label>
         ))}

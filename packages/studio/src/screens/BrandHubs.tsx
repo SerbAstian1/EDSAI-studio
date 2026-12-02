@@ -62,7 +62,7 @@ export default function BrandHubs(): ReactElement {
       <p className="muted" style={{ maxWidth: '60ch' }}>
         The optional place a client keeps using the brand after handover — the approved files,
         the system, and tools that make variations of what you designed. Set one up from a
-        client's own Brand Hub tab; it appears here.
+        client's own Brand Hub tab. Use the paid service option to keep a client's access on.
       </p>
 
       {hubs.length === 0 ? (
@@ -77,7 +77,7 @@ export default function BrandHubs(): ReactElement {
       ) : (
         <table className="stacky">
           <thead>
-            <tr><th>Client</th><th>Status</th><th>Tools</th><th>Files</th><th>Designs</th><th>Latest</th><th /></tr>
+            <tr><th>Client</th><th>Status</th><th>Service</th><th>Tools</th><th>Files</th><th>Designs</th><th>Latest</th><th /></tr>
           </thead>
           <tbody>
             {hubs.map((hub) => (
@@ -87,6 +87,7 @@ export default function BrandHubs(): ReactElement {
                   <div className="muted" style={{ fontSize: 12 }}>{hub.brandValues} brand values · updated {when(hub.updatedAt)}</div>
                 </td>
                 <td data-label="Status"><span className={`pill ${STATUS_TONE[hub.status]}`}>{hub.status}</span></td>
+                <td data-label="Service"><span className={`pill ${hub.paid ? 'pass' : 'minor'}`}>{hub.paid ? 'Paid · always on' : 'Optional'}</span></td>
                 <td className="muted" data-label="Tools">{hub.tools.map((t) => TOOL_NAMES[t] ?? t).join(', ') || '—'}</td>
                 <td className="mono" data-label="Files">{hub.approvedAssets}</td>
                 <td className="mono" data-label="Designs">{hub.designs}</td>
@@ -96,7 +97,9 @@ export default function BrandHubs(): ReactElement {
                 <td className="actions">
                   <OverflowMenu label={`Actions for ${hub.clientName}'s Brand Hub`} items={[
                     { label: 'Open Brand Hub', icon: ExternalLink, onSelect: () => go(`#/clients/${hub.clientId}/hub`) },
-                    hub.status === 'active'
+                    hub.paid
+                      ? { label: 'Paid service — always active', icon: Play, disabled: true, studioOnly: true, onSelect: () => undefined }
+                      : hub.status === 'active'
                       ? { label: 'Suspend', icon: Pause, disabled: set.isPending, studioOnly: true,
                           onSelect: () => set.mutate({ clientId: hub.clientId, status: 'suspended' }) }
                       : { label: 'Activate', icon: Play, disabled: set.isPending, studioOnly: true,

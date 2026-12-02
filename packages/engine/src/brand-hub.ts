@@ -9,10 +9,10 @@ import { assetsInDesign } from './brand-canvas.js';
  * approved logos, colours and patterns, and controlled tools that make new
  * things out of them without stepping outside the system the studio built.
  *
- * It is optional by construction, not by flag. A client has a Brand Hub
- * when a row exists here and its status is `active`; most clients have no
- * row at all, and nothing anywhere creates one on their behalf. The studio
- * switches it on for a client who bought it.
+ * It is optional by construction. Most clients have no row at all, and
+ * nothing creates one on their behalf. The studio activates it for a client
+ * who bought it; a paid entitlement keeps it active until that entitlement is
+ * removed.
  *
  * What it deliberately does *not* introduce: a second asset table or a
  * second token table. The brand's DNA is the client's `brand_values` — the
@@ -379,6 +379,8 @@ export function toolsInLayer(layer: BrandLayer): readonly (typeof BRAND_TOOLS)[n
 export const BrandHub = z.object({
   clientId: z.string().min(1),
   status: BrandHubStatus.default('draft'),
+  /** Paid Brand Hub add-on; paid hubs remain available to the client. */
+  paid: z.boolean().default(false),
   /** Which tools this client's hub offers. Only available tools take effect. */
   tools: z.array(BrandToolId).default([]),
   /**
@@ -399,9 +401,9 @@ export const BrandHub = z.object({
 });
 export type BrandHub = z.infer<typeof BrandHub>;
 
-/** Whether a client can see their hub at all. */
+/** Whether a client can see their hub: active status or a paid entitlement. */
 export function hubEnabled(hub: BrandHub | undefined): boolean {
-  return hub?.status === 'active';
+  return hub?.paid === true || hub?.status === 'active';
 }
 
 /**

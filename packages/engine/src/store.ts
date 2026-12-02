@@ -351,6 +351,7 @@ CREATE INDEX IF NOT EXISTS deliverables_by_client ON deliverables (client_id);
 CREATE TABLE IF NOT EXISTS brand_hubs (
   client_id TEXT PRIMARY KEY,
   status TEXT NOT NULL DEFAULT 'draft',
+  paid INTEGER NOT NULL DEFAULT 0,
   tools TEXT NOT NULL DEFAULT '[]',
   dna TEXT NOT NULL DEFAULT '{"systems":[]}',
   config TEXT NOT NULL DEFAULT '{"modules":{},"rules":{}}',
@@ -787,6 +788,11 @@ export class RunStore {
     if (!columns('brand_hubs').includes('config')) {
       this.db.exec("ALTER TABLE brand_hubs ADD COLUMN config TEXT NOT NULL DEFAULT '{\"modules\":{},\"rules\":{}}'");
     }
+    // Paid access is opt-in for existing hubs. A paid hub is kept active by
+    // the API until the studio removes that entitlement.
+    if (!columns('brand_hubs').includes('paid')) {
+      this.db.exec('ALTER TABLE brand_hubs ADD COLUMN paid INTEGER NOT NULL DEFAULT 0');
+    }
     // A document that was added before Figma could be read now carries the two
     // facts frame discovery needs, and every page it has is included and
     // unmeasured. Both defaults are exactly what those rows meant: a manifest
@@ -1089,12 +1095,12 @@ export class RunStore {
   saveBrandHub(hub: BrandHubType): void {
     const row = BrandHub.parse(hub);
     this.db.prepare(`
-      INSERT INTO brand_hubs (client_id, status, tools, dna, config, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO brand_hubs (client_id, status, paid, tools, dna, config, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(client_id) DO UPDATE SET
-        status = excluded.status, tools = excluded.tools, dna = excluded.dna,
+        status = excluded.status, paid = excluded.paid, tools = excluded.tools, dna = excluded.dna,
         config = excluded.config, updated_at = excluded.updated_at
-    `).run(row.clientId, row.status, JSON.stringify(row.tools),
+    `).run(row.clientId, row.status, row.paid ? 1 : 0, JSON.stringify(row.tools),
       JSON.stringify(row.dna), JSON.stringify(row.config), row.createdAt, row.updatedAt);
   }
 
@@ -2595,6 +2601,7 @@ function jsonColumn(row: Record<string, unknown>, key: string, fallback: unknown
 function hydrateBrandHub(row: Record<string, unknown>): BrandHubType {
   return BrandHub.parse({
     clientId: row['client_id'], status: row['status'],
+    paid: row['paid'] === 1 || row['paid'] === true,
     tools: jsonColumn(row, 'tools', []),
     // A hub written before the brand had a way of saying so is a hub whose brand
     // carries no systems, which is a real state and not a missing one.

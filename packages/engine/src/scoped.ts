@@ -359,9 +359,9 @@ export class ScopedStore {
   /* --------------------------------------------------------------- brand hub */
 
   /**
-   * A portal reads its hub only while it is active — a draft or suspended
-   * hub is the studio's business and reads as "no hub" from outside, which
-   * is also what a client who never bought one sees.
+   * A portal reads its hub while it is active or covered by paid access — a
+   * draft or suspended unpaid hub is the studio's business and reads as
+   * "no hub" from outside, which is also what a client without the service sees.
    */
   getBrandHub(clientId: string): BrandHub | undefined {
     if (!this.mayRead('brand-hub', clientId)) return undefined;

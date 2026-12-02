@@ -3209,13 +3209,23 @@ export class ApiServer {
             send(res, 404, { error: 'not_found', message: 'No such client for this session.' });
             return;
           }
-          const input = body as { status?: string; tools?: unknown; dna?: unknown; config?: unknown };
+          const input = body as { status?: string; paid?: unknown; tools?: unknown; dna?: unknown; config?: unknown };
           const existing = this.store.getBrandHub(clientId);
-          const status = input?.status ?? existing?.status ?? 'draft';
-          if (!BrandHubStatus.safeParse(status).success) {
+          const requestedStatus = input?.status ?? existing?.status ?? 'draft';
+          if (!BrandHubStatus.safeParse(requestedStatus).success) {
             send(res, 400, { error: 'bad_request', message: 'That is not a Brand Hub status.' });
             return;
           }
+          if (input?.paid !== undefined && typeof input.paid !== 'boolean') {
+            send(res, 400, { error: 'bad_request', message: 'Paid Brand Hub access must be true or false.' });
+            return;
+          }
+          const paid = typeof input?.paid === 'boolean' ? input.paid : existing?.paid ?? false;
+          if (paid && input?.status !== undefined && input.status !== 'active') {
+            send(res, 409, { error: 'conflict', message: 'Paid Brand Hubs stay active. Turn off paid access before changing their status.' });
+            return;
+          }
+          const status = paid ? 'active' : requestedStatus;
           // Only tools that exist can be switched on; a tool that is named
           // but not built is shown to the studio, never given to a client.
           const tools = Array.isArray(input?.tools)
@@ -3250,7 +3260,7 @@ export class ApiServer {
           }
 
           const hub: BrandHub = {
-            clientId, status: status as BrandHubStatus, tools: [...new Set(tools)],
+            clientId, status: status as BrandHubStatus, paid, tools: [...new Set(tools)],
             dna: dna.data, config: config.data,
             createdAt: existing?.createdAt ?? now, updatedAt: now,
           };

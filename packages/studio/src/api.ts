@@ -446,6 +446,7 @@ export interface BrandHubView {
   hub?: {
     clientId: string;
     status: BrandHubStatus;
+    paid: boolean;
     tools: string[];
     dna: BrandDna;
     config: BrandHubConfig;
@@ -468,6 +469,7 @@ export interface BrandHubView {
 /** What a designer may change about a hub in one save. */
 export interface BrandHubUpdate {
   status?: BrandHubStatus;
+  paid?: boolean;
   tools?: string[];
   dna?: Partial<BrandDna>;
   config?: BrandHubConfig;
@@ -496,6 +498,7 @@ export interface BrandHubSummary {
   clientId: string;
   clientName: string;
   status: BrandHubStatus;
+  paid: boolean;
   enabled: boolean;
   tools: string[];
   approvedAssets: number;
