@@ -1,10 +1,13 @@
-import { useState, type ReactElement } from 'react';
+import { lazy, Suspense, useState, type ReactElement } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Activity, CheckCircle2, Clock3, FolderKanban } from 'lucide-react';
 import { api, type Run } from '../api.js';
 import { projectCardsFrom, type ProjectCard } from '../pipeline.js';
 import { useBookmarks } from '../bookmarks.js';
 import ProjectMenu from '../components/ProjectMenu.js';
 import { ClientIdentity } from '../components/ClientIdentity.js';
+
+const RunStartsChart = lazy(() => import('../components/RunStartsChart.js'));
 
 /**
  * Studio home.
@@ -48,6 +51,59 @@ function Stat({ label, value }: { label: string; value: number }): ReactElement 
       <span className="metric">{String(value).padStart(2, '0')}</span>
     </div>
   );
+}
+
+function DashboardMetric({ label, value, icon: Icon }: {
+  label: string;
+  value: number;
+  icon: typeof FolderKanban;
+}): ReactElement {
+  return (
+    <article className="dashboard-metric">
+      <div className="dashboard-metric-head">
+        <span className="label">{label}</span>
+        <span className="dashboard-metric-icon"><Icon size={17} strokeWidth={1.75} aria-hidden="true" /></span>
+      </div>
+      <strong className="metric">{value}</strong>
+    </article>
+  );
+}
+
+/** Count actual run launches in the eight most recent calendar weeks. */
+export function weeklyRunStarts(runs: readonly Run[], now = new Date()): {
+  week: string;
+  starts: number;
+}[] {
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const weeks = Array.from({ length: 8 }, (_, index) => {
+    const date = new Date(monday);
+    date.setDate(date.getDate() - (7 - index) * 7);
+    return date;
+  });
+  const keyOf = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  const counts = new Map(weeks.map((date) => [keyOf(date), 0]));
+
+  for (const run of runs) {
+    const started = new Date(run.startedAt);
+    if (Number.isNaN(started.getTime())) continue;
+    const week = new Date(started.getFullYear(), started.getMonth(), started.getDate());
+    week.setDate(week.getDate() - ((week.getDay() + 6) % 7));
+    const key = keyOf(week);
+    if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+
+  const format = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+  return weeks.map((date) => ({ week: format.format(date), starts: counts.get(keyOf(date)) ?? 0 }));
+}
+
+function latestRunStatus(run: Run): string {
+  const determination = run.determination ?? run.version;
+  if (determination === 'FINAL') return 'FINAL';
+  const total = run.activatedDepartments.length;
+  const completed = run.completed ?? 0;
+  if (total > 0 && completed >= total) return 'Awaiting review';
+  return `${completed} of ${total} departments`;
 }
 
 type Filter = 'overview' | 'active';
@@ -173,19 +229,107 @@ export default function Home(): ReactElement {
     (clientsQuery.data ?? []).flatMap((client) =>
       client.logoAssetId ? [[client.id, client.logoAssetId] as const] : []),
   );
+  const runStarts = weeklyRunStarts(runs);
+  const latestRuns = [...runs]
+    .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
+    .slice(0, 5);
+  const activeProjects = cards?.filter((card) => card.active).slice(0, 4);
 
   return (
-    <section className="stack">
-      <div className="row">
-        <h1 className="page-title">Overview</h1>
-        <a href="#/new" style={{ marginLeft: 'auto' }}><button className="primary">New run</button></a>
+    <section className="stack studio-dashboard">
+      <header className="dashboard-heading">
+        <div>
+          <h1 className="page-title">Overview</h1>
+          <p className="muted">A live view of your studio's projects and strategy runs.</p>
+        </div>
+        <a href="#/new"><button className="primary">New run</button></a>
+      </header>
+
+      <div className="dashboard-metrics">
+        <DashboardMetric label="Projects" value={projectsQuery.data?.length ?? summary.projects} icon={FolderKanban} />
+        <DashboardMetric label="In progress" value={summary.inProgress} icon={Activity} />
+        <DashboardMetric label="Awaiting review" value={summary.awaitingFinal} icon={Clock3} />
+        <DashboardMetric label="FINAL runs" value={summary.brands} icon={CheckCircle2} />
       </div>
 
-      <div className="stat-row">
-        <Stat label="Projects" value={summary.projects} />
-        <Stat label="In progress" value={summary.inProgress} />
-        <Stat label="Awaiting FINAL" value={summary.awaitingFinal} />
-        <Stat label="Brands" value={summary.brands} />
+      <div className="dashboard-panels">
+        <section className="card dashboard-card dashboard-chart-panel" aria-labelledby="run-starts-heading">
+          <div className="dashboard-panel-heading">
+            <div>
+              <h2 id="run-starts-heading" className="card-title">Run starts</h2>
+              <p className="muted">New strategy runs by week, over the last eight weeks</p>
+            </div>
+            <a className="link" href="#/runs">View pipeline <span aria-hidden="true">→</span></a>
+          </div>
+          {runs.length === 0 ? (
+            <div className="dashboard-chart-empty">Run activity will appear here when you start a run.</div>
+          ) : (
+            <Suspense fallback={<div className="dashboard-chart-placeholder" aria-hidden="true" />}>
+              <RunStartsChart data={runStarts} />
+            </Suspense>
+          )}
+        </section>
+
+        <section className="card dashboard-card" aria-labelledby="active-projects-heading">
+          <div className="dashboard-panel-heading">
+            <div>
+              <h2 id="active-projects-heading" className="card-title">Active projects</h2>
+              <p className="muted">Work currently moving through the pipeline</p>
+            </div>
+            <a className="link" href="#/projects">All projects <span aria-hidden="true">→</span></a>
+          </div>
+          {activeProjects === undefined ? <p className="muted">Loading project status…</p>
+            : activeProjects.length === 0 ? <p className="muted">No active projects right now.</p>
+              : <div className="dashboard-project-list">
+                {activeProjects.map((project) => (
+                  <a className="dashboard-project" href={project.runId ? `#/run/${project.runId}` : `#/clients/${project.clientId}`} key={project.projectId}>
+                    <span className="dashboard-project-names">
+                      <span className="muted">{project.clientName}</span>
+                      <strong>{project.projectName}</strong>
+                    </span>
+                    <span className="dashboard-project-stage">{project.stage}</span>
+                    <span
+                      className="dashboard-project-meter"
+                      role="progressbar"
+                      aria-label={`${project.projectName} progress`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round(project.progress * 100)}
+                    >
+                      <i style={{ width: `${Math.round(project.progress * 100)}%` }} />
+                    </span>
+                  </a>
+                ))}
+              </div>}
+        </section>
+
+        <section className="card dashboard-card" aria-labelledby="latest-runs-heading">
+          <div className="dashboard-panel-heading">
+            <div>
+              <h2 id="latest-runs-heading" className="card-title">Latest runs</h2>
+              <p className="muted">Current status from the strategy pipeline</p>
+            </div>
+            <a className="link" href="#/runs">Open pipeline <span aria-hidden="true">→</span></a>
+          </div>
+          {latestRuns.length === 0 ? <p className="muted">No runs yet. Start a run to see it here.</p>
+            : <ol className="dashboard-run-list">
+              {latestRuns.map((run) => {
+                const project = projectsQuery.data?.find((entry) => entry.id === run.projectId);
+                const client = clientsQuery.data?.find((entry) => entry.id === run.clientId);
+                return (
+                  <li key={run.id}>
+                    <a className="dashboard-run" href={`#/run/${run.id}`}>
+                      <span className="dashboard-run-names">
+                        <strong>{project?.name ?? run.projectId}</strong>
+                        <span className="muted">{client?.name ?? 'Client'} · {new Date(run.startedAt).toLocaleDateString()}</span>
+                      </span>
+                      <span className={`pill ${latestRunStatus(run) === 'FINAL' ? 'pass' : 'minor'}`}>{latestRunStatus(run)}</span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ol>}
+        </section>
       </div>
 
       {isOwner && <section className="stack" aria-labelledby="admin-overview-heading">
@@ -214,9 +358,8 @@ export default function Home(): ReactElement {
           </>}
       </section>}
 
-      <div className="row">
-        <h2>Projects</h2>
-      </div>
+      <section className="stack dashboard-project-catalog" aria-labelledby="projects-heading">
+      <div className="row"><h2 id="projects-heading">Projects</h2></div>
 
       <nav className="tabs" aria-label="Overview">
         <button
@@ -264,6 +407,7 @@ export default function Home(): ReactElement {
           ))}
         </div>
       )}
+      </section>
     </section>
   );
 }
