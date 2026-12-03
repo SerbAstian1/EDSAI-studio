@@ -187,7 +187,7 @@ export function reduce(state: EditorState, action: EditorAction): EditorState {
         commands: [patchArtboard(state.doc.artboard, { ...state.doc.artboard, ...action.patch }, 'Canvas')],
       });
 
-    case 'zoom': return { ...state, zoom: action.zoom };
+    case 'zoom': return state.zoom === action.zoom ? state : { ...state, zoom: action.zoom };
     case 'snapping': return { ...state, snapping: action.on };
     case 'guides': return { ...state, guides: action.guides };
     case 'status': return { ...state, status: action.status };

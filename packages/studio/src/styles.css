@@ -4991,44 +4991,47 @@ button.ghost-light:hover:not([disabled]) { background: rgba(26, 26, 26, 0.16); b
 .cv-sheet-backdrop {
   position: fixed; inset: 0; z-index: 60;
   display: grid; place-items: center;
-  padding: var(--space-page);
+  padding: clamp(8px, 2.5vw, 28px);
   background: rgba(8, 9, 11, 0.72);
   backdrop-filter: blur(3px);
 }
 .cv-sheet {
   display: flex; flex-direction: column;
-  width: 100%; max-width: 560px; max-height: 88vh;
+  width: 100%; max-width: 560px; max-height: min(88dvh, 900px); min-height: 0;
   background: var(--cv-panel-2);
   border: 1px solid var(--cv-line);
   border-radius: var(--radius-lg);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
   overflow: hidden;
 }
-.cv-sheet--wide { max-width: 940px; }
+.cv-sheet--wide { max-width: min(1080px, calc(100vw - 32px)); }
 .cv-sheet__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-block); padding: var(--space-block) var(--space-card); border-bottom: 1px solid var(--cv-line-soft); }
 .cv-sheet__head p { margin: 0; }
 .cv-sheet__head .cv-icon { flex: 0 0 auto; margin: -2px -4px 0 0; }
-.cv-sheet__body { padding: var(--space-card); overflow-y: auto; min-height: 0; }
+.cv-sheet__body { flex: 1 1 auto; padding: var(--space-card); overflow-y: auto; min-height: 0; }
 .cv-sheet__foot { display: flex; align-items: center; justify-content: flex-end; gap: calc(var(--step) * 1.5); padding: var(--space-block) var(--space-card); border-top: 1px solid var(--cv-line-soft); }
 
 /* The create sheet: sizes on the left, the template and its live preview right. */
-.cv-create { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: var(--space-card); }
-.cv-create__sizes { min-width: 0; }
+.cv-create { display: grid; grid-template-columns: minmax(245px, .72fr) minmax(0, 1.28fr); gap: var(--space-card); height: 100%; min-height: 0; }
+.cv-create__sizes { min-width: 0; min-height: 0; overflow-y: auto; padding-right: 3px; }
 .cv-create__group + .cv-create__group { margin-top: var(--space-block); }
 .cv-create__group-name { margin: 0 0 var(--step); font-size: 10px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--cv-ink-3); }
-.cv-create__size-grid { display: flex; flex-direction: column; gap: 3px; }
-.cv-create__size { justify-content: flex-start; text-align: left; }
+.cv-create__size-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 5px; }
+.cv-create__size { display: grid; grid-template-columns: 38px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; gap: 2px 9px; min-width: 0; min-height: 58px; padding: 7px 9px; justify-content: flex-start; text-align: left; }
+.cv-create__chip { grid-row: 1 / span 2; width: 34px; max-height: 34px; justify-self: center; border: 1px solid var(--cv-line); border-radius: 2px; background: linear-gradient(135deg, var(--cv-panel) 25%, transparent 25%, transparent 75%, var(--cv-panel) 75%), linear-gradient(135deg, var(--cv-panel) 25%, transparent 25%, transparent 75%, var(--cv-panel) 75%); background-position: 0 0, 4px 4px; background-size: 8px 8px; }
 .cv-create__size.is-on, .cv-create__template.is-on { color: var(--cv-accent); border-color: var(--cv-accent-line); background: var(--cv-accent-soft); }
 .cv-create__size-label { font-weight: 600; }
-.cv-create__right { display: flex; flex-direction: column; gap: var(--space-block); min-width: 0; }
+.cv-create__right { display: flex; flex-direction: column; gap: var(--space-block); min-width: 0; min-height: 0; }
 .cv-create__templates { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: calc(var(--step) * 1.5); }
-.cv-create__template { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: calc(var(--step) * 1.5); text-align: left; }
-.cv-create__preview { display: flex; flex-direction: column; gap: var(--step); align-items: center; }
+.cv-create__template { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 66px; padding: 9px; text-align: left; }
+.cv-create__template strong { font-size: 11px; }
+.cv-create__template span { color: var(--cv-ink-3); font-size: 9px; line-height: 1.4; }
+.cv-create__preview { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--step); align-items: center; justify-content: center; min-height: 160px; padding: 10px; border: 1px solid var(--cv-line-soft); border-radius: var(--radius); background: var(--cv-panel); }
 .cv-create__preview-label { margin: 0; font-size: 11px; color: var(--cv-ink-3); }
 /* The preview is scaled to fit rather than laid out at size, and is the same
    renderer the export uses — what a designer sees here is what they get. */
-.cv-create__canvas { display: grid; place-items: center; width: 100%; max-height: 300px; }
-.cv-create__canvas svg { max-width: 100%; max-height: 300px; height: auto; box-shadow: 0 0 0 1px var(--cv-line); }
+.cv-create__canvas { display: grid; place-items: center; width: 100%; min-height: 0; max-height: 300px; }
+.cv-create__canvas svg { max-width: 100%; max-height: min(30dvh, 270px); height: auto; box-shadow: 0 0 0 1px var(--cv-line); }
 
 .cv-export { display: flex; flex-direction: column; gap: var(--space-block); }
 .cv-export__detail { margin: 0; font-size: var(--text-xs); color: var(--cv-ink-3); }
@@ -5041,14 +5044,18 @@ button.ghost-light:hover:not([disabled]) { background: rgba(26, 26, 26, 0.16); b
    part that is unusable when it is small. */
 @media (max-width: 1180px) {
   .cv { --cv-left-w: 216px; --cv-right-w: 240px; }
-  .cv-create { grid-template-columns: 190px minmax(0, 1fr); }
+  .cv-create { grid-template-columns: minmax(220px, .72fr) minmax(0, 1.28fr); }
 }
 @media (max-width: 960px) {
   .cv-body { grid-template-columns: var(--cv-rail-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .cv-left { grid-row: 2; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr); border-right: 0; border-top: 1px solid var(--cv-line); max-height: 34vh; }
   .cv-left__layers { border-top: 0; border-left: 1px solid var(--cv-line); }
   .cv-inspector { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--cv-line); max-height: 40vh; }
-  .cv-create { grid-template-columns: 1fr; }
+  .cv-sheet--wide { max-height: 92dvh; }
+  .cv-create { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .cv-create__sizes { max-height: 31dvh; }
+  .cv-create__size-grid { grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); }
+  .cv-create__preview { min-height: 170px; }
 }
 @media (max-width: 620px) {
   .cv-top { grid-template-columns: minmax(0, 1fr); gap: var(--step); }
@@ -5057,6 +5064,14 @@ button.ghost-light:hover:not([disabled]) { background: rgba(26, 26, 26, 0.16); b
   .cv-left { grid-template-columns: 1fr; grid-template-rows: auto auto; max-height: none; }
   .cv-left__layers { border-left: 0; border-top: 1px solid var(--cv-line); }
   .cv-quick { grid-template-columns: 1fr 1fr; }
+  .cv-sheet-backdrop { padding: 8px; }
+  .cv-sheet, .cv-sheet--wide { width: 100%; max-height: calc(100dvh - 16px); border-radius: 8px; }
+  .cv-sheet__head { padding: 12px; }
+  .cv-sheet__body { padding: 12px; }
+  .cv-sheet__foot { position: sticky; bottom: 0; padding: 10px 12px; background: var(--cv-panel-2); }
+  .cv-create__sizes { max-height: 29dvh; }
+  .cv-create__size-grid { grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); }
+  .cv-create__templates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* A hand has no hover and no right-click affordance, so the layers' icon row and

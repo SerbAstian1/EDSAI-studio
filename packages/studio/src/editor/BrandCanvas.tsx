@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Check, Download, Frame, FolderPlus, Hand, Redo2, Save, Shapes, Trash2,
@@ -88,6 +88,7 @@ export default function BrandCanvas(props: ToolProps): ReactElement {
   }, [rules, values]);
 
   const [started, setStarted] = useState<CanvasDocument | undefined>(() => openedFrom(project));
+  const loadedStart = useRef(started);
   const [name, setName] = useState(project?.name ?? '');
   /**
    * Whether the name differs from the one on the server.
@@ -116,6 +117,17 @@ export default function BrandCanvas(props: ToolProps): ReactElement {
   const autosave = useAutosave({ enabled: savedId !== undefined, write });
   const editor = useEditor(started ?? blankDocument(1080, 1080), rules, assets, autosave.note);
   const href = useMemo(() => hrefFor(assets), [assets]);
+  useEffect(() => {
+    if (!started || loadedStart.current === started) return;
+    loadedStart.current = started;
+    editor.load(started, 'Started a new design');
+  }, [editor.load, started]);
+  // CanvasStage measures itself in a layout effect and reports its fitted zoom.
+  // Keep this callback stable: an inline callback makes the fit effect run again
+  // on every zoom update, which used to create a render loop after Start.
+  const setZoom = useCallback((zoom: number) => {
+    editor.dispatch({ type: 'zoom', zoom });
+  }, [editor.dispatch]);
 
   /**
    * Renaming, and what it has to set in motion.
@@ -360,7 +372,7 @@ export default function BrandCanvas(props: ToolProps): ReactElement {
           onToggle={editor.toggle}
           onDrag={(from, to, ratio, handle) => editor.dispatch({ type: 'drag', from, to, ratio, ...(handle ? { handle } : {}) })}
           onCanvasClick={onCanvasClick}
-          onZoom={(zoom) => editor.dispatch({ type: 'zoom', zoom })}
+          onZoom={setZoom}
           onStatus={(status) => editor.dispatch({ type: 'status', status })}
         />
 
