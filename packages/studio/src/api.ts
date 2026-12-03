@@ -246,6 +246,22 @@ export interface Project {
   notes?: string;
 }
 
+export interface Task {
+  id: string;
+  clientId: string;
+  projectId: string;
+  title: string;
+  description?: string;
+  status: 'todo' | 'in-progress' | 'done';
+  priority: 'low' | 'normal' | 'high' | 'urgent';
+  assignee?: string;
+  dueDate?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type TaskInput = Partial<Pick<Task, 'title' | 'description' | 'status' | 'priority' | 'assignee' | 'dueDate'>>;
+
 export interface OnboardingSummary {
   id: string;
   clientId: string;
@@ -1766,6 +1782,12 @@ export const api = {
   milestones: (clientId: string) =>
     call<{ milestones: Milestone[] }>(`/api/clients/${clientId}/milestones`)
       .then((r) => r.milestones),
+  tasks: () => call<{ tasks: Task[] }>('/api/tasks').then((r) => r.tasks),
+  createTask: (input: Pick<Task, 'projectId' | 'title'> & TaskInput) =>
+    call<{ task: Task }>('/api/tasks', { method: 'POST', body: JSON.stringify(input) }).then((r) => r.task),
+  updateTask: (id: string, input: TaskInput) =>
+    call<{ task: Task }>(`/api/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(input) }).then((r) => r.task),
+  deleteTask: (id: string) => call<{ removed: string }>(`/api/tasks/${id}`, { method: 'DELETE' }),
   createMilestone: (clientId: string, input: { title: string; description?: string;
     projectId?: string; dueDate?: string; order?: number }) =>
     call<{ milestone: Milestone }>(`/api/clients/${clientId}/milestones`, {

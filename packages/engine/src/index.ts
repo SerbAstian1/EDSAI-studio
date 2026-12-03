@@ -22,6 +22,7 @@ export * from './figma-oauth.js';
 export * from './brand-hub.js';
 export * from './brand-canvas.js';
 export * from './milestones.js';
+export * from './tasks.js';
 export * from './events.js';
 export * from './strategy.js';
 export * from './invoices.js';

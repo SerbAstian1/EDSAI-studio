@@ -74,6 +74,7 @@ const LOADERS = {
   activity: () => import('./screens/Activity.js'),
   acquisition: () => import('./screens/Acquisition.js'),
   calendar: () => import('./screens/Calendar.js'),
+  tasks: () => import('./screens/Tasks.js'),
   settings: () => import('./screens/Settings.js'),
   support: () => import('./screens/Support.js'),
   planned: () => import('./screens/Planned.js'),
@@ -105,6 +106,7 @@ const ProcessBuilder = lazy(LOADERS.processBuilder);
 const Activity = lazy(LOADERS.activity);
 const Acquisition = lazy(LOADERS.acquisition);
 const Calendar = lazy(LOADERS.calendar);
+const Tasks = lazy(LOADERS.tasks);
 const Settings = lazy(LOADERS.settings);
 const Support = lazy(LOADERS.support);
 const Planned = lazy(LOADERS.planned);
@@ -113,7 +115,7 @@ const NotFound = lazy(LOADERS.notFound);
 export type Screen =
   | 'workspace' | 'intake' | 'run' | 'direction' | 'scorecard' | 'review' | 'finalize'
   | 'runs' | 'brands' | 'brandHubs' | 'portals' | 'assets' | 'activity' | 'acquisition'
-  | 'calendar' | 'settings' | 'support' | 'planned'
+  | 'calendar' | 'tasks' | 'settings' | 'support' | 'planned'
   | 'clients' | 'client' | 'onboard' | 'projects' | 'discovery' | 'templates' | 'campaigns'
   | 'processBuilder' | 'clientPortal' | 'clientWorkspace' | 'clientSetup' | 'notFound';
 
@@ -152,6 +154,7 @@ const SECTION_SCREENS: Record<string, Screen> = {
   activity: 'activity',
   acquisition: 'acquisition',
   calendar: 'calendar',
+  tasks: 'tasks',
   settings: 'settings',
   support: 'support',
   templates: 'templates',
@@ -316,6 +319,7 @@ const TITLES: Record<Screen, string> = {
   activity: 'Updates',
   acquisition: 'Client Acquisition',
   calendar: 'Calendar',
+  tasks: 'Tasks',
   settings: 'Settings',
   support: 'Support',
   templates: 'Templates',
@@ -381,6 +385,7 @@ function Shell(): ReactElement {
       {route.screen === 'activity' && <Activity />}
       {route.screen === 'acquisition' && <Acquisition />}
       {route.screen === 'calendar' && <Calendar />}
+      {route.screen === 'tasks' && <Tasks />}
       {route.screen === 'settings' && <Settings />}
       {route.screen === 'support' && <Support />}
       {route.screen === 'planned' && <Planned id={route.sectionId ?? ''} />}

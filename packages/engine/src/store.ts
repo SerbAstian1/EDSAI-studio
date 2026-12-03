@@ -25,6 +25,7 @@ import {
   type BrandHub as BrandHubType, type BrandProject as BrandProjectType,
 } from './brand-hub.js';
 import { Milestone, type Milestone as MilestoneType } from './milestones.js';
+import { Task, type Task as TaskType } from './tasks.js';
 import { Event, type Event as EventType } from './events.js';
 import { Strategy, type Strategy as StrategyType } from './strategy.js';
 import { Invoice, InvoiceLine, invoiceAmounts, type Invoice as InvoiceType, type InvoiceLine as InvoiceLineType } from './invoices.js';
@@ -516,6 +517,23 @@ CREATE TABLE IF NOT EXISTS milestones (
 
 CREATE INDEX IF NOT EXISTS milestones_by_client ON milestones (client_id);
 
+CREATE TABLE IF NOT EXISTS tasks (
+  id TEXT PRIMARY KEY,
+  client_id TEXT NOT NULL,
+  project_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  status TEXT NOT NULL DEFAULT 'todo',
+  priority TEXT NOT NULL DEFAULT 'normal',
+  assignee TEXT,
+  due_date TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS tasks_by_client_project ON tasks (client_id, project_id, status);
+CREATE INDEX IF NOT EXISTS tasks_by_due_date ON tasks (due_date);
+
 -- The studio's calendar. client_id is nullable on purpose: an entry with no
 -- client is the studio's own time, and the calendar draws those differently
 -- rather than inventing a client for them.
@@ -963,6 +981,7 @@ export class RunStore {
       const runs = this.db.prepare('SELECT id FROM runs WHERE project_id = ?').all(id) as
         { id: string }[];
       for (const run of runs) this.deleteRunRecords(run.id);
+      this.db.prepare('DELETE FROM tasks WHERE project_id = ?').run(id);
       for (const table of ['deliverables', 'milestones', 'invoices', 'feedback', 'onboardings', 'events', 'strategies', 'contracts']) {
         this.db.prepare(`UPDATE ${table} SET project_id = NULL WHERE project_id = ?`).run(id);
       }
@@ -1386,6 +1405,40 @@ export class RunStore {
 
   deleteMilestone(id: string): void {
     this.db.prepare('DELETE FROM milestones WHERE id = ?').run(id);
+  }
+
+  /* --------------------------------------------------------------------- tasks */
+
+  saveTask(task: TaskType): void {
+    const row = Task.parse(task);
+    this.db.prepare(`
+      INSERT INTO tasks (id, client_id, project_id, title, description, status,
+                         priority, assignee, due_date, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        title = excluded.title, description = excluded.description,
+        status = excluded.status, priority = excluded.priority,
+        assignee = excluded.assignee, due_date = excluded.due_date,
+        updated_at = excluded.updated_at
+    `).run(row.id, row.clientId, row.projectId, row.title, row.description ?? null,
+      row.status, row.priority, row.assignee ?? null, row.dueDate ?? null,
+      row.createdAt, row.updatedAt);
+  }
+
+  listTasks(clientId?: string): TaskType[] {
+    const rows = clientId === undefined
+      ? this.db.prepare('SELECT * FROM tasks ORDER BY due_date, updated_at DESC').all()
+      : this.db.prepare('SELECT * FROM tasks WHERE client_id = ? ORDER BY due_date, updated_at DESC').all(clientId);
+    return (rows as Record<string, unknown>[]).map(hydrateTask);
+  }
+
+  getTask(id: string): TaskType | undefined {
+    const row = this.db.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as Record<string, unknown> | undefined;
+    return row ? hydrateTask(row) : undefined;
+  }
+
+  deleteTask(id: string): void {
+    this.db.prepare('DELETE FROM tasks WHERE id = ?').run(id);
   }
 
   /* ----------------------------------------------------------------- events */
@@ -2698,6 +2751,17 @@ function hydrateMilestone(row: Record<string, unknown>): MilestoneType {
     ...(row['due_date'] ? { dueDate: row['due_date'] } : {}),
     ...(row['completed_at'] ? { completedAt: row['completed_at'] } : {}),
     order: row['ord'],
+    createdAt: row['created_at'], updatedAt: row['updated_at'],
+  });
+}
+
+function hydrateTask(row: Record<string, unknown>): TaskType {
+  return Task.parse({
+    id: row['id'], clientId: row['client_id'], projectId: row['project_id'],
+    title: row['title'], ...(row['description'] ? { description: row['description'] } : {}),
+    status: row['status'], priority: row['priority'],
+    ...(row['assignee'] ? { assignee: row['assignee'] } : {}),
+    ...(row['due_date'] ? { dueDate: row['due_date'] } : {}),
     createdAt: row['created_at'], updatedAt: row['updated_at'],
   });
 }

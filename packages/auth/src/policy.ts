@@ -17,7 +17,7 @@ export type Action = typeof ACTIONS[number];
 
 export const RESOURCES = [
   'client', 'contact', 'project', 'run', 'brand', 'asset', 'portal',
-  'deliverable', 'document', 'milestone', 'invoice', 'message', 'feedback', 'support', 'process',
+  'deliverable', 'document', 'milestone', 'task', 'invoice', 'message', 'feedback', 'support', 'process',
   // The studio's calendar. An event may name no client at all, and passes an
   // empty string in that case — the same thing `support` does, and for the same
   // reason: a portal scope is a list of real client ids and never matches it.
@@ -39,7 +39,7 @@ export type ResourceKind = typeof RESOURCES[number];
 
 /** Studio-only writes: a client portal reads its own status, never sets it. */
 const STUDIO_MANAGED: readonly ResourceKind[] = [
-  'deliverable', 'document', 'milestone', 'invoice', 'contact', 'project', 'run', 'brand-hub',
+  'deliverable', 'document', 'milestone', 'task', 'invoice', 'contact', 'project', 'run', 'brand-hub',
   // A client can see the meeting they are in; the studio is what puts it there.
   'event',
   // A client can read the strategy written about them. Only the studio writes

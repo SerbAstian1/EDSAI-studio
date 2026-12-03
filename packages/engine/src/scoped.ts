@@ -21,6 +21,7 @@ import {
   type BrandAsset, type BrandHub, type BrandProject,
 } from './brand-hub.js';
 import type { Milestone } from './milestones.js';
+import type { Task } from './tasks.js';
 import type { Event } from './events.js';
 import type { Strategy } from './strategy.js';
 import type { Invoice } from './invoices.js';
@@ -680,6 +681,37 @@ export class ScopedStore {
     if (!existing) return;
     this.mustWrite('milestone', existing.clientId);
     this.store.deleteMilestone(id);
+  }
+
+  /* ---------------------------------------------------------------------- tasks */
+
+  listTasks(clientId?: string): Task[] {
+    const projects = this.listProjects(clientId);
+    const allowed = new Set(projects.map((project) => project.id));
+    return this.store.listTasks(clientId).filter((task) => allowed.has(task.projectId)
+      && this.mayRead('task', task.clientId));
+  }
+
+  getTask(id: string): Task | undefined {
+    const task = this.store.getTask(id);
+    if (!task || !this.getProject(task.projectId) || !this.mayRead('task', task.clientId)) return undefined;
+    return task;
+  }
+
+  saveTask(task: Task): void {
+    this.mustWrite('task', task.clientId);
+    const project = this.getProject(task.projectId);
+    if (!project || project.clientId !== task.clientId) {
+      throw new Forbidden('write', { kind: 'task', clientId: task.clientId }, 'task project does not belong to this client');
+    }
+    this.store.saveTask(task);
+  }
+
+  deleteTask(id: string): void {
+    const task = this.store.getTask(id);
+    if (!task) return;
+    this.mustWrite('task', task.clientId);
+    this.store.deleteTask(id);
   }
 
   /* ----------------------------------------------------------------- events */

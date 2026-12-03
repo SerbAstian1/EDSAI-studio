@@ -25,7 +25,7 @@ import {
   logoNeedsSandbox, safeContentType, safeFilename, mustDownload, kindFor,
   PORTAL_KEY_DAYS, portalUserId,
   AXES, AXIS_MIN, AXIS_MAX, axis, matrixFor,
-  orderMilestones, invoiceStatus, invoiceTotals, invoiceAmounts, lineAmountCents,
+  orderMilestones, orderTasks, invoiceStatus, invoiceTotals, invoiceAmounts, lineAmountCents,
   InvoiceLine, isFigmaUrl,
   Contract, ContractFee, contractFees, contractReadyToSend, type Contract as ContractType,
   type Event, type EventKind,
@@ -40,7 +40,7 @@ import {
   type BrandHub, type BrandProject, type BrandToolId,
   type AssetStore,
   type Run, type Onboarding, type PortalKey, type Answer, type Client,
-  type Deliverable, type Milestone, type Invoice, type Message, type Feedback,
+  type Deliverable, type Milestone, type Task, type Invoice, type Message, type Feedback,
   type SupportNote, type DepartmentOverride,
   scopeFromOverrides,
   type PortalAccount,
@@ -3477,7 +3477,101 @@ export class ApiServer {
         },
       },
 
+      /* ---------------------------------------------------------------- tasks */
+
+      {
+        method: 'GET', pattern: /^\/api\/tasks$/,
+        run: ({ res, scoped }) => {
+          if (!scoped) return;
+          send(res, 200, { tasks: orderTasks(scoped.listTasks()) });
+        },
+      },
+
+      {
+        method: 'POST', pattern: /^\/api\/tasks$/,
+        run: ({ res, body, scoped }) => {
+          if (!scoped) return;
+          const input = body as { projectId?: string; title?: string; description?: string;
+            status?: string; priority?: string; assignee?: string; dueDate?: string };
+          const project = input?.projectId ? scoped.getProject(input.projectId) : undefined;
+          if (!project) {
+            send(res, 404, { error: 'not_found', message: 'Choose a project available to this session.' });
+            return;
+          }
+          if (!input.title?.trim()) {
+            send(res, 400, { error: 'bad_request', message: 'A task needs a title.' });
+            return;
+          }
+          if (input.title.trim().length > 240 || (input.description?.length ?? 0) > 5000
+            || (input.assignee?.length ?? 0) > 160) {
+            send(res, 400, { error: 'bad_request', message: 'Task fields are too long.' });
+            return;
+          }
+          if ((input.status && !['todo', 'in-progress', 'done'].includes(input.status))
+            || (input.priority && !['low', 'normal', 'high', 'urgent'].includes(input.priority))) {
+            send(res, 400, { error: 'bad_request', message: 'Choose a valid task status and priority.' });
+            return;
+          }
+          const now = new Date().toISOString();
+          const task: Task = {
+            id: newId('task'), clientId: project.clientId, projectId: project.id,
+            title: input.title.trim(), status: (input.status as Task['status']) ?? 'todo',
+            priority: (input.priority as Task['priority']) ?? 'normal', createdAt: now, updatedAt: now,
+            ...(input.description?.trim() ? { description: input.description.trim() } : {}),
+            ...(input.assignee?.trim() ? { assignee: input.assignee.trim() } : {}),
+            ...(input.dueDate?.trim() ? { dueDate: input.dueDate.trim() } : {}),
+          };
+          scoped.saveTask(task);
+          send(res, 201, { task });
+        },
+      },
+
+      {
+        method: 'PATCH', pattern: /^\/api\/tasks\/(?<id>[\w-]+)$/,
+        run: ({ res, params, body, scoped }) => {
+          if (!scoped) return;
+          const existing = scoped.getTask(params['id'] ?? '');
+          if (!existing) {
+            send(res, 404, { error: 'not_found', message: 'No such task for this session.' });
+            return;
+          }
+          const input = body as { title?: string; description?: string; status?: string;
+            priority?: string; assignee?: string; dueDate?: string };
+          if ((input?.title !== undefined && input.title.trim().length > 240)
+            || (input?.description?.length ?? 0) > 5000 || (input?.assignee?.length ?? 0) > 160) {
+            send(res, 400, { error: 'bad_request', message: 'Task fields are too long.' });
+            return;
+          }
+          if ((input?.status && !['todo', 'in-progress', 'done'].includes(input.status))
+            || (input?.priority && !['low', 'normal', 'high', 'urgent'].includes(input.priority))) {
+            send(res, 400, { error: 'bad_request', message: 'Choose a valid task status and priority.' });
+            return;
+          }
+          const task: Task = {
+            ...existing,
+            ...(input?.title?.trim() ? { title: input.title.trim() } : {}),
+            ...(input?.description !== undefined ? { description: input.description.trim() } : {}),
+            ...(input?.status ? { status: input.status as Task['status'] } : {}),
+            ...(input?.priority ? { priority: input.priority as Task['priority'] } : {}),
+            ...(input?.assignee !== undefined ? { assignee: input.assignee.trim() || undefined } : {}),
+            ...(input?.dueDate !== undefined ? { dueDate: input.dueDate.trim() || undefined } : {}),
+            updatedAt: new Date().toISOString(),
+          };
+          scoped.saveTask(task);
+          send(res, 200, { task });
+        },
+      },
+
       /* ---------------------------------------------------------- milestones */
+
+      {
+        method: 'DELETE', pattern: /^\/api\/tasks\/(?<id>[\w-]+)$/,
+        run: ({ res, params, scoped }) => {
+          if (!scoped) return;
+          scoped.deleteTask(params['id'] ?? '');
+          send(res, 200, { removed: params['id'] ?? '' });
+        },
+      },
 
       {
         method: 'GET', pattern: /^\/api\/clients\/(?<clientId>[\w-]+)\/milestones$/,

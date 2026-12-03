@@ -61,11 +61,7 @@ export const SECTIONS: readonly Section[] = [
   },
   {
     id: 'tasks', label: 'Tasks', glyph: '☑', icon: CheckSquare,
-    status: 'planned', phase: 'P2', href: '#/tasks',
-    intent: 'One board for everything the studio owes somebody, across every client — '
-      + 'a deadline here, a file to approve, a question still unanswered. It needs a task '
-      + 'entity of its own; until it has one, a client’s own work is tracked as milestones '
-      + 'on that client’s Timeline.',
+    status: 'built', href: '#/tasks',
   },
   {
     id: 'calendar', label: 'Calendar', glyph: '▤', icon: CalendarDays,

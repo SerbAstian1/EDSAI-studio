@@ -21,22 +21,31 @@ const PHASE_TONE: Record<string, string> = {
 export default function Projects(): ReactElement {
   const projects = useQuery({ queryKey: ['projects'], queryFn: api.projects });
   const clients = useQuery({ queryKey: ['clients'], queryFn: api.clients });
+  const tasks = useQuery({ queryKey: ['tasks'], queryFn: api.tasks });
 
-  if (projects.isPending || clients.isPending) return <p className="muted">Loading projects…</p>;
-  if (projects.error || clients.error) {
+  if (projects.isPending || clients.isPending || tasks.isPending) return <p className="muted">Loading projects…</p>;
+  if (projects.error || clients.error || tasks.error) {
     return (
       <ErrorPanel
-        title={projects.error ? 'Could not load projects' : 'Could not load clients'}
-        error={projects.error ?? clients.error}
+        title={projects.error ? 'Could not load projects' : clients.error ? 'Could not load clients' : 'Could not load tasks'}
+        error={projects.error ?? clients.error ?? tasks.error}
         onRetry={() => {
           void projects.refetch();
           void clients.refetch();
+          void tasks.refetch();
         }}
       />
     );
   }
 
   const clientName = new Map(clients.data.map((client) => [client.id, client.name]));
+  const taskCount = new Map<string, { open: number; total: number }>();
+  for (const task of tasks.data) {
+    const count = taskCount.get(task.projectId) ?? { open: 0, total: 0 };
+    count.total += 1;
+    if (task.status !== 'done') count.open += 1;
+    taskCount.set(task.projectId, count);
+  }
 
   return (
     <section className="stack">
@@ -56,7 +65,7 @@ export default function Projects(): ReactElement {
       ) : (
         <table className="stacky">
           <thead>
-            <tr><th>Project</th><th>Client</th><th>Kind</th><th>Phase</th><th>Deadline</th><th>Figma</th><th /></tr>
+            <tr><th>Project</th><th>Client</th><th>Kind</th><th>Phase</th><th>Deadline</th><th>Tasks</th><th>Figma</th><th /></tr>
           </thead>
           <tbody>
             {projects.data.map((project) => (
@@ -70,6 +79,7 @@ export default function Projects(): ReactElement {
                 <td className="muted" data-label="Kind">{project.kind}</td>
                 <td data-label="Phase"><span className={`pill ${PHASE_TONE[project.phase] ?? 'minor'}`}>{project.phase}</span></td>
                 <td className="muted" data-label="Deadline">{project.deadline ?? '—'}</td>
+                <td data-label="Tasks"><a href="#/tasks">{taskCount.get(project.id)?.open ?? 0} open</a><span className="muted"> · {taskCount.get(project.id)?.total ?? 0} total</span></td>
                 <td data-label="Figma">
                   {project.figmaUrl
                     ? <a href={project.figmaUrl} target="_blank" rel="noreferrer">Open ↗</a>
