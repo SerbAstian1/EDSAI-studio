@@ -19,6 +19,7 @@ import AssetPanel from './AssetPanel.js';
 import CanvasStage, { type Tool } from './CanvasStage.js';
 import Inspector from './Inspector.js';
 import { LayersPanel, reorderBy } from './LayersPanel.js';
+import { TimelinePanel } from './TimelinePanel.js';
 import { CreateSheet, ExportSheet } from './CanvasSheets.js';
 
 /**
@@ -368,6 +369,18 @@ export default function BrandCanvas(props: ToolProps): ReactElement {
           onArtboard={editor.setArtboard}
         />
       </div>
+
+      <TimelinePanel
+        doc={editor.doc}
+        selection={editor.selection}
+        onSelect={(id) => editor.select([id])}
+        onToggleVisibility={(id) => editor.run(patchNodes(
+          editor.doc,
+          [id],
+          editor.doc.nodes.find((node) => node.id === id)?.hidden ? 'Show layer' : 'Hide layer',
+          (node) => ({ ...node, hidden: !node.hidden }),
+        ))}
+      />
 
       <StatusBar
         editor={editor}
