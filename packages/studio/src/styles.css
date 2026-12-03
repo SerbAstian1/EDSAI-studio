@@ -225,7 +225,7 @@
 
 html, body, #root { min-width: 0; max-width: 100%; }
 html { overflow-x: clip; }
-body { overflow-x: hidden; }
+body { overflow-x: clip; }
 img, picture, video, canvas, svg, iframe { max-width: 100%; }
 button, input, textarea, select { max-width: 100%; }
 .mono, .markdown, dd { overflow-wrap: anywhere; }

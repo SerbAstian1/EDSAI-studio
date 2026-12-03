@@ -9,6 +9,7 @@ import OverflowMenu from '../components/OverflowMenu.js';
 import DocumentShelf from '../components/DocumentShelf.js';
 import DocumentLibrary from '../components/DocumentLibrary.js';
 import BrandHubAdmin from './BrandHubAdmin.js';
+import BrandHubSection from '../portal/sections/BrandHub.js';
 import { OnboardingPanel } from '../components/OnboardingPanel.js';
 import { ClientLogo } from '../components/ClientLogo.js';
 import { TranscriptStrategy } from '../components/TranscriptStrategy.js';
@@ -630,19 +631,16 @@ export default function ClientDetail({ clientId, tab }: {
         <TranscriptStrategy clientId={clientId} />
       </>)}
 
-      {/*
-        The whole panel is studio-side by its own admission: it is where a hub
-        is switched on, which tools it gets, and where the studio tries them.
-        There is no read-only half to show a client, so in client view this
-        says where the hub actually is rather than rendering an admin screen
-        with its radio buttons removed.
-      */}
-      {current === 'hub' && (clientView ? (
-        <p className="muted">
-          This client’s Brand Hub is theirs, in their portal. Set-up lives on the studio side
-          of this section — turn the eye back to see it.
-        </p>
-      ) : <BrandHubAdmin clientId={clientId} />)}
+      {current === 'hub' && (clientView
+        ? <BrandHubSection
+            key={client.id}
+            client={client}
+            canWrite={false}
+            open={(section) => {
+              if (section === 'overview') location.hash = `#/clients/${clientId}`;
+            }}
+          />
+        : <BrandHubAdmin clientId={clientId} />)}
 
       {current === 'timeline' && <Milestones clientId={clientId} />}
 

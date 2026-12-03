@@ -412,3 +412,98 @@
 @media (max-width: 420px) {
   .bh-assets, .bh-project-grid, .bh-overview-grid, .bh-stats { grid-template-columns: 1fr; }
 }
+
+/* A calmer hierarchy for the client workspace: one clear page heading,
+   readable destinations, consistent panel edges, and fewer competing accents. */
+.bh-app {
+  --bh-bg: #121412;
+  --bh-panel: #191c19;
+  --bh-panel-2: #222520;
+  --bh-line: #30342f;
+  --bh-text: #f0f0e9;
+  --bh-muted: #a6a99f;
+  --bh-orange: #ed6a3a;
+  grid-template-rows: 56px minmax(0, 1fr);
+  font-size: 14px;
+}
+.bh-topbar { padding-inline: 20px; background: #191c19; }
+.bh-app-mark { border-radius: 7px; }
+.bh-topbar-context span { font-size: 10px; }
+.bh-topbar-context strong { font-size: 14px; }
+.bh-access { padding: 6px 10px; border-radius: 7px; font-size: 12px; }
+.bh-shell { grid-template-columns: 68px minmax(0, 1fr) 280px; }
+.bh-rail { gap: 8px; padding: 14px 8px; }
+.bh-rail-button { width: 52px; min-height: 52px; gap: 6px; border-radius: 9px; font-size: 11px; }
+.bh-rail-button span { max-width: 52px; }
+.bh-rail-button[aria-current="page"] { background: color-mix(in srgb, var(--bh-orange) 16%, var(--bh-panel)); }
+.bh-room-head { min-height: 112px; padding: 20px 30px; background: #171a17; }
+.bh-room-head h1 { font-size: 27px; letter-spacing: -.04em; }
+.bh-room-head p { font-size: 14px; }
+.bh-room-head .bh-kicker { font-size: 11px; }
+.bh-room-content { padding: 28px 30px 36px; }
+.bh-room-content > .stack, .bh-overview { gap: 22px; }
+.bh-overview-grid { grid-template-columns: minmax(0, 1.4fr) minmax(260px, .85fr); gap: 16px; }
+.bh-brand-card, .bh-foundations { min-height: 270px; border-radius: 12px; }
+.bh-brand-card { padding: 26px; background: linear-gradient(135deg, #f28153 0%, #ed6a3a 48%, #ce4d27 100%); }
+.bh-brand-footer { font-size: 18px; }
+.bh-foundations { padding: 22px; }
+.bh-section-title h2 { font-size: 17px; }
+.bh-foundation-heading { font-size: 22px; }
+.bh-badge { padding: 5px 9px; border-radius: 7px; font-size: 12px; }
+.bh-palette { height: 42px; gap: 6px; }
+.bh-palette button { min-height: 42px; border-radius: 6px; }
+.bh-type-summary, .bh-type-summary strong { font-size: 13px; }
+.bh-foundations > .link, .bh-section-title > .link { font-size: 13px; }
+.bh-stats { gap: 12px; }
+.bh-stats > div, .bh-stats > button { min-height: 82px; padding: 14px; border-radius: 9px; font-size: 13px; }
+.bh-stats strong { font-size: 22px; }
+.bh-stats small { font-size: 11px; }
+.bh-assets { gap: 14px; }
+.bh-asset { border-radius: 10px; }
+.bh-asset-art { height: 170px; }
+.bh-asset-caption { padding: 14px; }
+.bh-asset-caption strong { font-size: 14px; }
+.bh-meta, .bh-asset-caption .bh-meta { font-size: 12px; }
+.bh-tool { min-height: 120px; padding: 16px; border-radius: 10px; }
+.bh-tool strong { font-size: 15px; }
+.bh-tool .bh-meta { font-size: 13px; }
+.bh-tool-icon { width: 42px; height: 42px; border-radius: 9px; }
+.bh-tool-open { font-size: 12px; }
+.bh-project-grid { gap: 14px; }
+.bh-project-card { border-radius: 10px; }
+.bh-project-art { min-height: 170px; }
+.bh-project-caption { padding: 14px; }
+.bh-project-caption h2 { font-size: 15px; }
+.bh-project-type, .bh-project-date, .bh-project-art-meta, .bh-project-art-open { font-size: 12px; }
+.bh-inspector { padding: 20px 18px; }
+.bh-inspector-head, .bh-inspector-stat, .bh-inspector-stat strong, .bh-inspector-note strong { font-size: 13px; }
+.bh-inspector-section { gap: 12px; padding: 18px 1px; }
+.bh-inspector-label { font-size: 10px; }
+.bh-inspector-identity { padding-block: 18px; }
+.bh-inspector-identity strong { font-size: 14px; }
+.bh-inspector-identity div span, .bh-inspector-note p, .bh-inspector-bottom { font-size: 12px; }
+.bh-primary { min-height: 42px; padding-inline: 15px; border-radius: 8px; font-size: 13px; }
+
+@media (max-width: 1080px) {
+  .bh-shell { grid-template-columns: 64px minmax(0, 1fr); }
+  .bh-inspector { display: none; }
+}
+@media (max-width: 700px) {
+  .bh-topbar { min-height: 52px; padding-inline: 10px; }
+  .bh-shell { grid-template-columns: 46px minmax(0, 1fr); }
+  .bh-rail { gap: 5px; padding-inline: 3px; }
+  .bh-rail-button { width: 40px; min-height: 46px; }
+  .bh-room-head { min-height: 92px; padding: 14px; }
+  .bh-room-head h1 { font-size: 21px; }
+  .bh-room-head p { font-size: 13px; }
+  .bh-room-content { padding: 16px; }
+  .bh-brand-card, .bh-foundations { min-height: 220px; }
+  .bh-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bh-assets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bh-asset-art { height: 130px; }
+}
+@media (max-width: 420px) {
+  .bh-overview-grid, .bh-stats { grid-template-columns: 1fr; }
+  .bh-assets, .bh-project-grid { grid-template-columns: 1fr; }
+  .bh-brand-card, .bh-foundations { min-height: 210px; }
+}

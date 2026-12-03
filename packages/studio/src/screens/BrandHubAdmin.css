@@ -269,3 +269,151 @@
 .bha-save-error span { font-size: 12px; }
 .bha-save-error button { min-height: 32px; padding: 0 10px; border: 1px solid #80503f; border-radius: 4px; background: #482a22; color: #ffe0d4; cursor: pointer; }
 .bha-save-error button:hover { border-color: #ff986c; background: #593126; }
+
+/* Responsive canvas: a fixed editor viewport is useful on desktop, but it
+   creates two competing scroll areas once the client rails stack on a phone.
+   Let the document grow at tablet and phone widths; the setup panels then use
+   the same page scroll as the rest of the client workspace. */
+@media (max-width: 1100px) {
+  .main:has(.client-detail-screen--hub) {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .main:has(.client-detail-screen--hub) > .workspace {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .content:has(.client-detail-screen--hub) {
+    display: block;
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    padding: 0 0 88px;
+  }
+  .client-detail-screen--hub {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .bha {
+    height: auto;
+    min-height: calc(100dvh - 210px);
+    overflow: visible;
+    grid-template-rows: 58px auto 38px;
+  }
+  .bha-workarea { min-height: 0; align-items: start; }
+  .bha-main { min-height: 0; }
+  .bha-panel-content { flex: 0 0 auto; overflow: visible; }
+  .client-detail-screen--hub:has(.bh-app) {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .client-detail-screen--hub .bh-app {
+    height: auto;
+    min-height: calc(100dvh - 210px);
+    overflow: visible;
+    grid-template-rows: 58px auto;
+  }
+  .client-detail-screen--hub .bh-shell { min-height: 0; grid-template-rows: auto auto; }
+  .client-detail-screen--hub .bh-main { min-height: 0; }
+  .client-detail-screen--hub .bh-room-content { flex: 0 0 auto; overflow: visible; }
+}
+
+/* A clearer setup hierarchy: readable navigation, roomier controls, and a
+   restrained accent reserved for the active section and primary action. */
+.bha {
+  --background: #151715;
+  --surface: #1c1f1c;
+  --surface-elevated: #222521;
+  --surface-sunken: #191b19;
+  --text-primary: #f0f0e9;
+  --text-secondary: #c4c6bd;
+  --text-muted: #a1a49a;
+  --border: #343832;
+  --border-strong: #666b60;
+  --accent: #ed6a3a;
+  --accent-ink: #ff9a72;
+  --radius: 8px;
+  --radius-lg: 12px;
+  grid-template-rows: 58px minmax(0, 1fr) 38px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.bha-top, .bha-preview-head, .bha-panel-head { background: #1b1e1b; }
+.bha-workarea { grid-template-columns: 68px minmax(0, 1fr) 280px; }
+.bha-rail { gap: 8px; padding: 14px 8px; }
+.bha-rail-button {
+  width: 52px;
+  min-height: 54px;
+  gap: 6px;
+  border-radius: 9px;
+  font-size: 11px;
+}
+.bha-rail-button span { max-width: 52px; }
+.bha-rail-button[aria-current="page"] { background: color-mix(in srgb, var(--accent) 17%, var(--surface)); }
+.bha-panel-head { min-height: 108px; padding: 20px 28px; }
+.bha-panel-head h1 { margin: 5px 0 4px; font-size: 25px; letter-spacing: -.035em; }
+.bha-panel-head p:last-child { font-size: 13px; line-height: 1.5; }
+.bha-eyebrow, .bha-section-kicker, .bha-inspector-label { font-size: 10px; }
+.bha-panel-content { padding: 26px 28px 32px; }
+.bha-overview-layout { grid-template-columns: minmax(0, 1.2fr) minmax(250px, .8fr); gap: 16px; }
+.bha-service-panel, .bha-quick-card, .bha-module-card, .bha-preview-tools, .bha-saved-projects,
+.bha-editor-card, .bha-inspector-card { border-radius: 10px; }
+.bha-service-panel { padding: 22px; }
+.bha-service-intro h2 { margin: 7px 0; font-size: 19px; }
+.bha-service-intro p, .bha-toggle-copy small, .bha-availability > p { font-size: 13px; }
+.bha-paid-toggle { margin-top: 22px; padding: 16px; border-radius: 9px; }
+.bha-toggle-copy strong { font-size: 14px; }
+.bha-toggle-track { width: 38px; height: 22px; }
+.bha-toggle-track::after { width: 16px; height: 16px; }
+.bha-paid-toggle input:checked + .bha-toggle-copy + .bha-toggle-track::after { transform: translateX(16px); }
+.bha-availability { margin-top: 22px; padding-top: 18px; }
+.bha-status-options { gap: 8px; margin-top: 11px; }
+.bha-status-options label { min-height: 42px; border-radius: 8px; font-size: 12px; }
+.bha-quick-grid { gap: 10px; }
+.bha-quick-card { min-height: 76px; padding: 14px; gap: 12px; border-radius: 10px; }
+.bha-quick-icon { width: 38px; height: 38px; border-radius: 9px; }
+.bha-quick-card strong { font-size: 14px; }
+.bha-quick-card small { font-size: 12px; }
+.bha-inspector { padding: 18px; }
+.bha-inspector-head, .bha-inspector-card, .bha-inspector-section > div,
+.bha-inspector-section > div strong, .bha-inspector-section > p, .bha-inspector-bottom,
+.bha-system-chip { font-size: 12px; }
+.bha-inspector-section { gap: 12px; padding: 18px 1px; }
+.bha-statusbar { min-height: 38px; padding-inline: 16px; font-size: 11px; }
+.bha-module-list { gap: 12px; }
+.bha-module-card { padding: 18px; }
+.bha-module-head h2 { font-size: 16px; }
+.bha-module-head p, .bha-note, .bha-module-warning { font-size: 13px; }
+.bha-count-chip { font-size: 12px; }
+
+@media (max-width: 1100px) {
+  .bha-workarea { grid-template-columns: 64px minmax(0, 1fr); }
+  .bha-inspector { display: none; }
+}
+@media (max-width: 720px) {
+  .bha { grid-template-rows: 54px auto 34px; }
+  .bha-workarea { grid-template-columns: 1fr; }
+  .bha-rail {
+    flex-direction: row;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding: 8px 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .bha-rail-button { flex: 0 0 auto; width: auto; min-width: 78px; min-height: 52px; padding-inline: 10px; }
+  .bha-rail-button span { display: block; max-width: none; }
+  .bha-rail-spacer, .bha-rail-client { display: none; }
+  .bha-panel-head { min-height: 96px; padding: 16px; }
+  .bha-panel-content { padding: 16px; }
+  .bha-overview-layout { grid-template-columns: 1fr; }
+  .bha-status-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bha-statusbar { font-size: 10px; }
+  .bha-statusbar > span:last-child { display: none; }
+}
