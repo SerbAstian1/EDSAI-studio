@@ -1,13 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { api, type Client } from '../../api.js';
+import { ErrorPanel } from '../../components/ErrorPanel.js';
 
 export default function MeetingsSection({ client }: { client: Client }): ReactElement {
   const schedule = useQuery({ queryKey: ['client-events', client.id], queryFn: () => api.clientEvents(client.id) });
   const meetings = (schedule.data ?? []).filter((event) => event.kind === 'meeting' || event.kind === 'review')
     .sort((a, b) => a.date.localeCompare(b.date) || (a.startTime ?? '').localeCompare(b.startTime ?? ''));
-  if (schedule.isPending) return <p className="muted">Loading your schedule…</p>;
-  if (schedule.error) return <p className="err" role="alert">Could not load the client schedule.</p>;
+  if (schedule.isPending) return <p className="muted" role="status">Loading your schedule…</p>;
+  if (schedule.error) return <section className="portal-page"><header className="portal-page-heading"><p className="portal-eyebrow">COMMUNICATION</p><h1>Meetings</h1></header>
+    <ErrorPanel title="Could not load your schedule" error={schedule.error} onRetry={() => { void schedule.refetch(); }} /></section>;
   return <section className="portal-page"><header className="portal-page-heading">
     <p className="portal-eyebrow">COMMUNICATION</p><h1>Meetings</h1>
     <p>Reviews and meetings your studio team has scheduled with you.</p></header>

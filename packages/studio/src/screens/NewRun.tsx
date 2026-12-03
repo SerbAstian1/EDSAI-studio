@@ -578,8 +578,8 @@ export default function NewRun(
           {start.isPending ? 'Starting…' : 'Start run'}
         </button>
         {nothingToRunAgainst
-          ? <a href="#/clients"><button type="button">Go to clients</button></a>
-          : <a href="#/"><button type="button">Cancel</button></a>}
+          ? <a href="#/clients" className="button-link">Go to clients</a>
+          : <a href="#/" className="button-link">Cancel</a>}
         {missing.length > 0 && !start.isPending && (
           <span className="muted" aria-live="polite">{missingSentence(missing)}</span>
         )}

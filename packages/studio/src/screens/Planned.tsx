@@ -22,7 +22,7 @@ export default function Planned({ id }: { id: string }): ReactElement {
       <div className="empty">
         <p className="editorial">No such section.</p>
         <p>Nothing in the studio is called “{id}”.</p>
-        <a href="#/"><button>Back to Home</button></a>
+        <a href="#/" className="button-link">Back to Home</a>
       </div>
     );
   }

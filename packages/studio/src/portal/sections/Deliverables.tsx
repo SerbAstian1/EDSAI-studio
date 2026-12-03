@@ -75,10 +75,8 @@ export default function DeliverablesSection({ client }: { client: Client }): Rea
                 {d.dueDate && <p className="muted" style={{ margin: 0, fontSize: 13 }}>Due {d.dueDate}</p>}
                 {preview && <FigmaEmbed url={preview} title={d.title} />}
                 {d.assetId && (
-                  <a href={api.downloadPath(d.assetId)}>
-                    <button type="button">
-                      <Download size={14} strokeWidth={1.75} aria-hidden="true" /> Download
-                    </button>
+                  <a className="button-link" href={api.downloadPath(d.assetId)}>
+                    <Download size={14} strokeWidth={1.75} aria-hidden="true" /> Download
                   </a>
                 )}
               </article>

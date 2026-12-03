@@ -219,3 +219,53 @@
   .content:has(.client-detail-screen--hub) { padding-bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .bha *, .bha *::before, .bha *::after { transition: none !important; } }
+
+/* The studio setup uses the same type scale and accessible controls as the
+   client workspace. Labels remain compact, but supporting copy stays readable. */
+.bha :is(p, span, button, input, select, textarea, label, small, dt, dd) { font-size: max(12px, 1em); }
+.bha :is(button, a, input, select, textarea):focus-visible { outline: 2px solid #ff986c; outline-offset: 2px; }
+.bha-top { min-height: 48px; }
+.bha-breadcrumb > span, .bha-eyebrow, .bha-section-kicker, .bha-inspector-label { font-size: 10px; }
+.bha-breadcrumb strong, .bha-status-pill, .bha-save-state { font-size: 12px; }
+.bha-panel-head { min-height: 90px; padding: 16px 24px; }
+.bha-panel-head h1 { font-size: 22px; }
+.bha-panel-head p:last-child { font-size: 13px; }
+.bha-panel-content { padding: 22px 24px 28px; }
+.bha-rail-button { min-height: 46px; }
+.bha-service-intro h2 { font-size: 17px; }
+.bha-service-intro p, .bha-toggle-copy small, .bha-availability > p, .bha-module-intro p, .bha-module-head p, .bha-note, .bha-module-warning { font-size: 12px; line-height: 1.5; }
+.bha-toggle-copy strong, .bha-quick-card strong, .bha-inspector-status strong { font-size: 13px; }
+.bha-status-options label { min-height: 38px; }
+.bha-quick-card { min-height: 72px; padding: 14px; }
+.bha-quick-card small, .bha-inspector-card p, .bha-inspector-section > div, .bha-inspector-section > p, .bha-inspector-bottom { font-size: 12px; line-height: 1.5; }
+.bha-inspector-section > div strong, .bha-inspector-head, .bha-system-chip, .bha-count-chip { font-size: 12px; }
+.bha-statusbar { min-height: 28px; font-size: 11px; }
+.bha-module-head h2 { font-size: 14px; }
+.bha-module-card { padding: 16px; }
+.bha-module-intro { padding: 14px; }
+.bha-count-chip { padding: 6px 9px; }
+.bha-preview-tool-grid button { min-height: 38px; padding-inline: 11px; }
+.bha-preview-tools h2, .bha-section-heading h2 { font-size: 15px; }
+.bha-section-heading > span, .bha-project-copy small, .bha-project-date, .bha-project-copy strong { font-size: 12px; }
+.bha-project-card { min-height: 58px; padding: 8px; }
+.bha-project-thumb { width: 40px; height: 40px; }
+.bha-project-thumb.has-artwork { width: 52px; height: 40px; overflow: hidden; padding: 2px; background: #111317; }
+.bha-project-thumb.has-artwork > span { display: block; width: 100%; height: 100%; }
+.bha-project-thumb.has-artwork svg { display: block; width: 100%; height: 100%; object-fit: contain; }
+.bha-primary { min-height: 40px; padding-inline: 14px; font-size: 13px; }
+.bha-start-main > p:not(.bha-eyebrow), .bha-start-inspector strong, .bha-start-inspector div span { font-size: 13px; line-height: 1.55; }
+.bha-preview-head, .bha-preview-head button { font-size: 12px; }
+.bha :is(button, .bha-quick-card, .bha-module-card) { transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease, transform 160ms ease; }
+.bha-panel-content button:hover:not(:disabled) { border-color: #555b65; }
+
+@media (max-width: 720px) {
+  .bha-panel-head { min-height: 78px; padding: 12px 14px; }
+  .bha-panel-head h1 { font-size: 19px; }
+  .bha-panel-content { padding: 14px; }
+  .bha-statusbar { min-height: 26px; }
+}
+.bha-save-state.is-error { color: #ffb39a; }
+.bha-save-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 0 0 auto; padding: 10px 16px; border-bottom: 1px solid #6b382c; background: #351f1b; color: #ffd2c3; }
+.bha-save-error span { font-size: 12px; }
+.bha-save-error button { min-height: 32px; padding: 0 10px; border: 1px solid #80503f; border-radius: 4px; background: #482a22; color: #ffe0d4; cursor: pointer; }
+.bha-save-error button:hover { border-color: #ff986c; background: #593126; }

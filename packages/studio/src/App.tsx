@@ -333,6 +333,10 @@ function Shell(): ReactElement {
   const figmaBack = useFigmaReturn();
   const figmaAdvice = returnAdvice(figmaBack);
 
+  useEffect(() => {
+    document.title = `${TITLES[route.screen]} · EDS AI Studio`;
+  }, [route.screen]);
+
   const tabs = route.runId
     ? [
         ['run', 'Progress'], ['direction', 'Recommendations'], ['scorecard', 'Scores'],
@@ -392,6 +396,7 @@ function Shell(): ReactElement {
       data-studio-rail={rails.studio}
       data-client-rail={clientId ? rails.client : undefined}
     >
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <Sidebar
         current={activeSection(route)}
         currentClientId={route.clientId}
@@ -430,7 +435,7 @@ function Shell(): ReactElement {
         )}
 
         {previewNeedsClient ? (
-          <main className="content">
+          <main id="main-content" className="content" tabIndex={-1}>
             <div className="empty client-preview-prompt" role="status">
               <p className="editorial">Open a client workspace to preview it.</p>
               <p>Switch back to studio view, open the client workspace you want to preview, then switch to client view.</p>
@@ -438,7 +443,7 @@ function Shell(): ReactElement {
           </main>
         ) : clientId
           ? <ClientWorkspace clientId={clientId} tab={route.tab}>{screen}</ClientWorkspace>
-          : <main className="content" data-screen={route.screen}>{screen}</main>}
+          : <main id="main-content" className="content" data-screen={route.screen} tabIndex={-1}>{screen}</main>}
       </div>
 
       {palette.open && <CommandPalette onClose={() => palette.setOpen(false)} />}

@@ -75,7 +75,7 @@ export default function Acquisition(): ReactElement {
         <h2>Client Acquisition</h2>
         <span className="muted mono">{leads.length} lead{leads.length === 1 ? '' : 's'}</span>
         <span className="pill pass">{won} active</span>
-        <a href="#/clients" style={{ marginLeft: 'auto' }}><button type="button">All clients</button></a>
+        <a href="#/clients" className="button-link" style={{ marginLeft: 'auto' }}>All clients</a>
       </div>
 
       <p className="muted" style={{ maxWidth: '62ch' }}>

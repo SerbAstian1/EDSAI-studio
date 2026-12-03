@@ -37,7 +37,7 @@ export function HubOverview({ client, values, assets, modules, projects, canWrit
     <div className="bh-stats">
       <div><Shapes size={20} /><span><strong>{assets.length}</strong> Brand assets<small>Approved for your workspace</small></span></div>
       <div><Palette size={20} /><span><strong>{colours.length}</strong> Brand colours<small>{measured} with pass/fail measurements</small></span></div>
-      <div><Sparkles size={20} /><span><strong>{clientToolCount}</strong> Creative tools<small>{projects.length} saved projects</small></span></div>
+      <div><Sparkles size={20} /><span><strong>{clientToolCount}</strong> Design Studio<small>One editor · {projects.length} saved projects</small></span></div>
       <button type="button" onClick={() => onRoom('brand')}><ShieldCheck size={20} /><span>{failed ? `${failed} colour checks need attention` : measured ? 'Review colour measurements' : 'Measurements not yet available'}<small>View pairing details</small></span></button>
     </div>
     <div className="bh-section-title"><h2>Brand essentials <span className="bh-meta">{assets.length}</span></h2><button type="button" className="link" onClick={() => onRoom('assets')}>View all assets</button></div>

@@ -77,7 +77,7 @@ export function ClientWorkspace({ clientId, tab, children }: ClientWorkspaceProp
         `ErrorPanel` for a client that will not load, and two of them saying
         the same sentence is how a real cause gets missed.
       */}
-      <main className="content">{children}</main>
+        <main id="main-content" className="content" tabIndex={-1}>{children}</main>
     </div>
   );
 }

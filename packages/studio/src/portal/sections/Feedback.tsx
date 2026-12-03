@@ -58,7 +58,7 @@ export default function FeedbackSection({ client, canWrite }: { client: Client; 
             rows={3} value={body} onChange={(e) => setBody(e.target.value)}
             placeholder="How is the project going so far?"
           />
-          {submit.error && <p className="err">{(submit.error as Error).message}</p>}
+          {submit.error && <p className="err" role="alert">{(submit.error as Error).message}</p>}
           <button className="primary" type="submit" disabled={!body.trim() || submit.isPending}>
             {submit.isPending ? 'Sending…' : 'Send feedback'}
           </button>

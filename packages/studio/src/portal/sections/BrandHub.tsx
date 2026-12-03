@@ -12,6 +12,8 @@ import {
 import { requestConfirmation } from '../../components/ConfirmDialog.js';
 import ToolHost from '../../components/ToolHost.js';
 import OverflowMenu from '../../components/OverflowMenu.js';
+import { openedFrom } from '../../editor/BrandCanvas.js';
+import { designSvg } from '../../editor/render.js';
 import { AssetLibrary, AssetPreview } from '../hub/AssetLibrary.js';
 import { HubOverview } from '../hub/Overview.js';
 import { MeasurementStatus } from '../hub/MeasurementStatus.js';
@@ -41,6 +43,16 @@ import { brandRulesOf, moduleIcon, moduleReady, moduleWaiting } from '../../comp
  */
 
 type Room = 'overview' | 'brand' | 'assets' | 'create' | 'projects';
+
+function ProjectArtwork({ project, label, Icon, disabled, onClick }: { project: BrandProject; label: string; Icon: typeof Shapes; disabled: boolean; onClick: () => void }) {
+  const document = project.toolId === 'brand-canvas' ? openedFrom(project) : undefined;
+  const artwork = document ? designSvg(document, (assetId) => api.downloadPath(assetId)) : undefined;
+  return <button type="button" className="bh-project-art" aria-label={`Open ${project.name}`} disabled={disabled} onClick={onClick}>
+    {artwork ? <span className="bh-project-thumbnail" aria-hidden="true" dangerouslySetInnerHTML={{ __html: artwork }} /> : <span className="bh-project-art-mark"><Icon size={30} strokeWidth={1.3} /></span>}
+    <span className="bh-project-art-meta">{label}</span>
+    <span className="bh-project-art-open">Open design <ArrowUpRight size={13} /></span>
+  </button>;
+}
 
 /** The two halves, in the order the studio's module order puts them. */
 const LAYERS: { id: BrandLayer; label: string; detail: string }[] = [
@@ -275,11 +287,7 @@ export default function BrandHubSection({ client, canWrite, open }: {
                   const openable = canOpenHubTool(true, canWrite, modules, p.toolId);
                   return (
                     <article className="bh-project-card" key={p.id}>
-                      <button type="button" className="bh-project-art" disabled={!openable} onClick={() => openTool(p.toolId, p)} aria-label={`Open ${p.name}`}>
-                        <span className="bh-project-art-mark"><Icon size={30} strokeWidth={1.3} /></span>
-                        <span className="bh-project-art-meta">{nameOf(p.toolId)}</span>
-                        <span className="bh-project-art-open">Open design <ArrowUpRight size={13} /></span>
-                      </button>
+                      <ProjectArtwork project={p} label={nameOf(p.toolId)} Icon={Icon} disabled={!openable} onClick={() => openTool(p.toolId, p)} />
                       <div className="bh-project-caption">
                         <div><span className="bh-project-type">{nameOf(p.toolId)}</span><h2>{p.name}</h2>
                           <span className="bh-project-date">Edited {new Date(p.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
@@ -316,7 +324,7 @@ export default function BrandHubSection({ client, canWrite, open }: {
             <p className="bh-inspector-label">Workspace contents</p>
             <div className="bh-inspector-stat"><span>Approved assets</span><strong>{approved.length}</strong></div>
             <div className="bh-inspector-stat"><span>Brand colors</span><strong>{values.data?.filter((value) => value.kind === 'color').length ?? 0}</strong></div>
-            <div className="bh-inspector-stat"><span>Creative tools</span><strong>{modules.length}</strong></div>
+            <div className="bh-inspector-stat"><span>Design Studio</span><strong>{modules.some((module) => module.id === 'brand-canvas') ? 1 : 0}</strong></div>
             <div className="bh-inspector-stat"><span>Saved projects</span><strong>{projects.data?.length ?? 0}</strong></div>
           </section>
           <section className="bh-inspector-section bh-inspector-note">

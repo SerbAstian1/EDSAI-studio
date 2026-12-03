@@ -33,7 +33,7 @@ export default function Runs(): ReactElement {
             A run turns a project brief into recommendations, quality checks and
             a final readiness decision. Start one here or from a project page.
           </p>
-          <a href="#/new"><button className="primary">New run</button></a>
+          <a href="#/new" className="button-link primary">New run</a>
         </div>
       ) : (
         <RunTable runs={[...runs].reverse()} />

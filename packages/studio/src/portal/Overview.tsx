@@ -16,6 +16,14 @@ export default function ClientOverview({ client, userName, open }: {
     && event.kind !== 'internal').slice(0, 2);
   const recentMessages = (messages.data ?? []).slice(-3).reverse();
   const shared = (deliverables.data ?? []).filter((item) => item.status === 'delivered').slice(-3).reverse();
+  const hasLoadError = [projects, events, milestones, deliverables, messages].some((query) => query.isError);
+  const retryFailed = (): void => {
+    if (projects.isError) void projects.refetch();
+    if (events.isError) void events.refetch();
+    if (milestones.isError) void milestones.refetch();
+    if (deliverables.isError) void deliverables.refetch();
+    if (messages.isError) void messages.refetch();
+  };
 
   return <section className="portal-page portal-overview">
     <header className="portal-page-heading">
@@ -23,20 +31,21 @@ export default function ClientOverview({ client, userName, open }: {
       <h1>Welcome{userName ? `, ${userName.split(' ')[0]}` : ''}.</h1>
       <p>Your projects, shared work, and next milestones in one place.</p>
     </header>
+    {hasLoadError && <div className="portal-load-warning" role="alert"><span>Some workspace details did not load. You can retry without leaving this page.</span><button type="button" onClick={retryFailed}>Retry failed sections</button></div>}
     <section className="portal-overview-grid" aria-label="Workspace summary">
       <article className="portal-overview-card"><span className="label">Active projects</span>
-        <strong>{activeProjects.length}</strong><button type="button" onClick={() => open('projects')}>View projects</button></article>
+        <strong>{projects.data ? activeProjects.length : '—'}</strong><button type="button" onClick={() => open('projects')}>View projects</button></article>
       <article className="portal-overview-card"><span className="label">Open milestones</span>
-        <strong>{(milestones.data ?? []).filter((item) => item.status !== 'completed').length}</strong>
+        <strong>{milestones.data ? milestones.data.filter((item) => item.status !== 'completed').length : '—'}</strong>
         <button type="button" onClick={() => open('milestones')}>View timeline</button></article>
       <article className="portal-overview-card"><span className="label">Shared deliverables</span>
-        <strong>{(deliverables.data ?? []).filter((item) => item.status === 'delivered').length}</strong>
+        <strong>{deliverables.data ? deliverables.data.filter((item) => item.status === 'delivered').length : '—'}</strong>
         <button type="button" onClick={() => open('deliverables')}>View deliverables</button></article>
     </section>
     <div className="portal-overview-columns">
       <section className="portal-overview-panel"><div className="row"><h2>Projects</h2>
         <button type="button" className="quiet" onClick={() => open('projects')}>All projects</button></div>
-        {projects.isPending ? <p className="muted">Loading projects…</p> : clientProjects.length === 0
+        {projects.isPending ? <p className="muted" role="status">Loading projects…</p> : projects.isError && !projects.data ? <p className="err">Projects could not be loaded.</p> : clientProjects.length === 0
           ? <p className="muted">Your studio team will add project details here.</p>
           : clientProjects.slice(0, 3).map((project) => <article key={project.id} className="portal-project-mini">
             <div><strong>{project.name}</strong><span>{project.phase.replaceAll('-', ' ')}</span></div>
@@ -45,7 +54,7 @@ export default function ClientOverview({ client, userName, open }: {
       </section>
       <section className="portal-overview-panel"><div className="row"><h2>Coming up</h2>
         <button type="button" className="quiet" onClick={() => open('meetings')}>Meetings</button></div>
-        {events.isPending ? <p className="muted">Loading schedule…</p> : upcoming.length === 0
+        {events.isPending ? <p className="muted" role="status">Loading schedule…</p> : events.isError && !events.data ? <p className="err">Your schedule could not be loaded.</p> : upcoming.length === 0
           ? <p className="muted">No upcoming meetings or reviews scheduled.</p>
           : upcoming.map((event) => <article className="portal-upcoming" key={event.id}>
             <time dateTime={event.date}>{new Date(`${event.date}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time>
@@ -54,7 +63,7 @@ export default function ClientOverview({ client, userName, open }: {
       </section>
       <section className="portal-overview-panel"><div className="row"><h2>Recent updates</h2>
         <button type="button" className="quiet" onClick={() => open('messages')}>Open messages</button></div>
-        {messages.isPending ? <p className="muted">Loading updates…</p> : recentMessages.length === 0
+        {messages.isPending ? <p className="muted" role="status">Loading updates…</p> : messages.isError && !messages.data ? <p className="err">Updates could not be loaded.</p> : recentMessages.length === 0
           ? <p className="muted">Updates from your studio team will appear here.</p>
           : recentMessages.map((message) => <article className="portal-update" key={message.id}>
             <strong>{message.authorName}</strong><p>{message.body}</p>
@@ -63,7 +72,7 @@ export default function ClientOverview({ client, userName, open }: {
       </section>
       <section className="portal-overview-panel"><div className="row"><h2>Recently shared</h2>
         <button type="button" className="quiet" onClick={() => open('deliverables')}>All deliverables</button></div>
-        {deliverables.isPending ? <p className="muted">Loading deliverables…</p> : shared.length === 0
+        {deliverables.isPending ? <p className="muted" role="status">Loading deliverables…</p> : deliverables.isError && !deliverables.data ? <p className="err">Shared files could not be loaded.</p> : shared.length === 0
           ? <p className="muted">Shared files and deliverables will appear here.</p>
           : shared.map((item) => <article className="portal-update" key={item.id}>
             <strong>{item.title}</strong><p>{item.description ?? item.kind}</p>

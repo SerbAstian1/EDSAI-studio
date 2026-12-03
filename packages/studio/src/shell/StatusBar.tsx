@@ -37,8 +37,8 @@ export function StatusBar(): ReactElement | null {
       )}
 
       <div className="status-bar-actions">
-        <a href="#/acquisition"><button type="button" className="ghost-light">New lead</button></a>
-        <a href="#/clients"><button type="button" className="ghost-light">Run discovery</button></a>
+        <a href="#/acquisition" className="button-link ghost-light">New lead</a>
+        <a href="#/clients" className="button-link ghost-light">Run discovery</a>
         <a href="#/brands" className="status-bar-link">Brands</a>
         {/* Points at Tasks, not at Updates. The two were the same link under
             different names, which meant a person looking for the work owed

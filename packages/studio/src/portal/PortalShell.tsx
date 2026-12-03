@@ -1,4 +1,4 @@
-import { useId, useState, type ReactElement } from 'react';
+import { useEffect, useId, useState, type ReactElement } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { api, type Client } from '../api.js';
@@ -62,6 +62,9 @@ export function PortalShell({ client, role }: { client: Client; role: string }):
   const sections = hub.data?.enabled ? [...SECTIONS, BRAND_HUB] : SECTIONS;
   const index = sections.findIndex((s) => s.id === active);
   const section = sections[index] ?? sections[0];
+  useEffect(() => {
+    document.title = `${client.name} · ${section?.label ?? 'Client Portal'}`;
+  }, [client.name, section?.label]);
   // `limited` never reaches this shell in practice (its links open the file
   // library directly), but the check costs nothing and keeps every section's
   // write controls honest about what the session in front of it can do.
@@ -73,6 +76,7 @@ export function PortalShell({ client, role }: { client: Client; role: string }):
 
   return (
     <div className={`portal${section?.id === 'brand-hub' ? ' portal-brand-workspace' : ''}${collapsed ? ' portal-collapsed' : ''}`}>
+      <a className="skip-link" href="#portal-main">Skip to main content</a>
       <aside className="portal-sidebar">
         <div className="portal-sidebar-head">
           <div className="portal-identity">
@@ -122,7 +126,7 @@ export function PortalShell({ client, role }: { client: Client; role: string }):
         </div>
       </aside>
 
-      <main className="portal-main">
+      <main id="portal-main" className="portal-main" tabIndex={-1}>
         <div className="portal-topline muted">
           <span>{client.name}</span>
           <span aria-hidden="true">·</span>

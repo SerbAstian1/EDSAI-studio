@@ -72,7 +72,7 @@ export default function BrandHubs(): ReactElement {
             Most clients never need one. For a client who bought it, open their page, go to the
             Brand Hub tab and press <strong>Set up a Brand Hub</strong>.
           </p>
-          <a href="#/clients"><button type="button">Go to clients</button></a>
+          <a href="#/clients" className="button-link">Go to clients</a>
         </div>
       ) : (
         <table className="stacky">

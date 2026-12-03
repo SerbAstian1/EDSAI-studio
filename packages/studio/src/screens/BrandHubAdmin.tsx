@@ -15,6 +15,8 @@ import {
 
 import { ErrorPanel } from '../components/ErrorPanel.js';
 import ToolHost from '../components/ToolHost.js';
+import { openedFrom } from '../editor/BrandCanvas.js';
+import { designSvg } from '../editor/render.js';
 import BrandDnaEditor, { dnaDescribed } from '../components/BrandDnaEditor.js';
 import BrandModuleEditor, { moduleConfigOf } from '../components/BrandModuleEditor.js';
 import BrandRulesEditor from '../components/BrandRulesEditor.js';
@@ -204,7 +206,7 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
         <div className="bha-breadcrumb"><span>CLIENT STUDIO</span><strong>Brand Hub <span>/</span> {titles[panel]}</strong></div>
         <span className="bha-top-spacer" />
         <span className={`bha-status-pill ${record.status === 'active' ? 'is-active' : 'is-draft'}`}><i />{record.status}</span>
-        <span className="bha-save-state" role="status">{busy ? <><Save size={12} /> Saving</> : <><Check size={12} /> Up to date</>}</span>
+        <span className={`bha-save-state${set.isError ? ' is-error' : ''}`} role="status">{busy ? <><Save size={12} /> Saving</> : set.isError ? 'Save failed' : <><Check size={12} /> Up to date</>}</span>
       </header>
 
       <div className="bha-workarea">
@@ -224,6 +226,8 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
             <div><p className="bha-eyebrow">BRAND HUB / {titles[panel].toUpperCase()}</p><h1>{titles[panel]}</h1><p>{descriptions[panel]}</p></div>
             {panel === 'projects' && <span className="bha-inline-meta">{projects.data?.length ?? 0} saved designs</span>}
           </header>
+
+          {set.isError && <div className="bha-save-error" role="alert"><span>These changes could not be saved. Your current settings are still shown.</span><button type="button" onClick={() => set.variables && set.mutate(set.variables)}>Try again</button></div>}
 
           <div className="bha-panel-content">
             {panel === 'overview' && (
@@ -312,8 +316,10 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
                   {(projects.data ?? []).length === 0 ? <div className="bha-empty-projects"><Grid3x3 size={21} /><p>No designs saved yet</p><small>Projects made in client preview appear here.</small></div> :
                     <div className="bha-project-grid">{(projects.data ?? []).map((project) => {
                       const Icon = moduleIcon(project.toolId);
+                      const document = project.toolId === 'brand-canvas' ? openedFrom(project) : undefined;
+                      const artwork = document ? designSvg(document, (assetId) => api.downloadPath(assetId)) : undefined;
                       return <button key={project.id} type="button" className="bha-project-card" onClick={() => setTrying({ toolId: project.toolId, project })}>
-                        <span className="bha-project-thumb"><Icon size={23} /></span><span className="bha-project-copy"><strong>{project.name}</strong><small>{modules.find((module) => module.id === project.toolId)?.name ?? project.toolId}</small></span><span className="bha-project-date">{new Date(project.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+                        <span className={`bha-project-thumb${artwork ? ' has-artwork' : ''}`}>{artwork ? <span aria-hidden="true" dangerouslySetInnerHTML={{ __html: artwork }} /> : <Icon size={23} />}</span><span className="bha-project-copy"><strong>{project.name}</strong><small>{modules.find((module) => module.id === project.toolId)?.name ?? project.toolId}</small></span><span className="bha-project-date">{new Date(project.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
                       </button>;
                     })}</div>}
                 </section>

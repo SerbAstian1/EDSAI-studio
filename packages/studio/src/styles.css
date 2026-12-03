@@ -365,6 +365,7 @@ button:hover:not([disabled]) { border-color: var(--text-secondary); box-shadow: 
    control in a new colour. The dot colour follows the control's ink by default;
    filled orange actions use the brand orange explicitly. */
 button:not([disabled])::before,
+.button-link::before,
 .nav-item:not(.pending)::before {
   content: '';
   position: absolute;
@@ -383,6 +384,7 @@ button:not([disabled])::before,
   transition: opacity 150ms ease-out;
 }
 button.dither-active:not([disabled])::before,
+.button-link.dither-active::before,
 .nav-item.dither-active:not(.pending)::before { opacity: 0.34; }
 button.primary {
   --button-dither-color: var(--accent);
@@ -403,6 +405,26 @@ button.primary {
   box-shadow: var(--shadow-1);
 }
 button.primary:hover:not([disabled]) { filter: brightness(0.94); box-shadow: var(--shadow-2); }
+.button-link {
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: calc(var(--step) * 1.5);
+  min-height: var(--control); padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: var(--surface-elevated); color: var(--text-primary); font: 500 var(--text-sm)/1.4 var(--font-ui);
+  text-decoration: none; transition: background var(--transition), border-color var(--transition), box-shadow var(--transition);
+  --button-dither-color: var(--text-secondary); --button-dither-secondary: var(--text-muted);
+}
+.button-link:hover { border-color: var(--text-secondary); box-shadow: var(--shadow-1); }
+.button-link.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-on); box-shadow: var(--shadow-1); --button-dither-color: var(--accent); --button-dither-secondary: var(--charcoal); }
+.button-link.primary:hover { filter: brightness(.94); box-shadow: var(--shadow-2); }
+.button-link.ghost-light { border-color: transparent; background: rgba(26,26,26,.08); color: var(--charcoal); font-size: 13px; padding-inline: 10px; }
+.button-link.ghost-light:hover { border-color: transparent; background: rgba(26,26,26,.16); }
+.button-link::before { content:''; position:absolute; inset:0; z-index:-1; border-radius:inherit; pointer-events:none; opacity:0;
+  background-image: radial-gradient(circle,var(--button-dither-color) 1px,transparent 1.2px),radial-gradient(circle,var(--button-dither-secondary) 1px,transparent 1.2px);
+  background-size:5px 5px; background-position:0 0,2.5px 2.5px;
+  mask-image:radial-gradient(ellipse 50% 100% at var(--dither-x,50%) var(--dither-y,50%),#000 0 62%,transparent 100%);
+  -webkit-mask-image:radial-gradient(ellipse 50% 100% at var(--dither-x,50%) var(--dither-y,50%),#000 0 62%,transparent 100%); transition:opacity 150ms ease-out;
+}
+.button-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.button-link.dither-active::before { opacity: .34; }
 button.quiet { background: transparent; border-color: transparent; color: var(--text-secondary); box-shadow: none; }
 button.quiet:hover:not([disabled]) { background: var(--surface); border-color: var(--border); box-shadow: none; }
 button[disabled] { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
@@ -424,6 +446,8 @@ input[type="checkbox"], input[type="radio"], input[type="range"], input[type="co
   width: auto; min-height: 0; padding: 0;
 }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.skip-link { position: fixed; z-index: 10000; top: 8px; left: 8px; padding: 10px 14px; transform: translateY(-160%); border-radius: var(--radius); background: var(--charcoal); color: #fff; font-weight: 600; box-shadow: var(--shadow-3); }
+.skip-link:focus { transform: translateY(0); color: #fff; }
 
 /* The density above is for a pointer that lands where it is aimed. A finger
    does not, so controls keep a floor on touch — tightening a desktop layout
@@ -431,6 +455,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], input[type="co
 @media (pointer: coarse) {
   :root { --control: 44px; }
   button { padding: 0 14px; }
+  .button-link { min-height: 44px; padding-inline: 14px; }
   .nav-item { padding: 9px 10px; }
   .wordmark { min-height: 44px; }
 }
@@ -2496,6 +2521,16 @@ button.ghost-light {
   padding: 4px 10px;
 }
 button.ghost-light:hover:not([disabled]) { background: rgba(26, 26, 26, 0.16); border-color: transparent; }
+.portal-load-warning { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; border:1px solid color-mix(in srgb,var(--warning) 45%,var(--border)); border-radius:var(--radius-lg); background:color-mix(in srgb,var(--warning) 9%,var(--surface-elevated)); color:var(--text-primary); }
+.portal-load-warning span { font-size:var(--text-sm); }
+.portal-load-warning button { flex:none; }
+.dashboard-data-warning { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; border:1px solid color-mix(in srgb,var(--warning) 45%,var(--border)); border-radius:var(--radius-lg); background:color-mix(in srgb,var(--warning) 9%,var(--surface-elevated)); color:var(--text-primary); }
+.dashboard-data-warning span { font-size:var(--text-sm); }
+.dashboard-data-warning button { flex:none; }
+
+@media (max-width: 520px) {
+  .portal-load-warning, .dashboard-data-warning { align-items:stretch; flex-direction:column; }
+}
 
 @media (max-width: 640px) {
   .status-bar-actions .status-bar-link { display: none; }

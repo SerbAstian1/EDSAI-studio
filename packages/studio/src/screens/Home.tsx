@@ -164,13 +164,13 @@ function ProjectCardView({ card, starred, onToggleStar, logoAssetId }: {
       )}
 
       <div className="project-card-actions">
-        <a href={card.ctaHref}><button className="primary">{card.ctaLabel}</button></a>
+        <a href={card.ctaHref} className="button-link primary">{card.ctaLabel}</a>
         <div className="project-card-secondary">
           {card.ctaHref !== `#/clients/${card.clientId}` && (
-            <a href={`#/clients/${card.clientId}`}><button type="button">View client</button></a>
+            <a href={`#/clients/${card.clientId}`} className="button-link">View client</a>
           )}
           {card.runId && (
-            <a href={`#/run/${card.runId}/scorecard`}><button type="button">Scorecard</button></a>
+            <a href={`#/run/${card.runId}/scorecard`} className="button-link">Scorecard</a>
           )}
         </div>
       </div>
@@ -234,6 +234,12 @@ export default function Home(): ReactElement {
     .sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
     .slice(0, 5);
   const activeProjects = cards?.filter((card) => card.active).slice(0, 4);
+  const hasDashboardDataError = projectsQuery.isError || clientsQuery.isError || rubricQuery.isError;
+  const retryDashboardData = (): void => {
+    if (projectsQuery.isError) void projectsQuery.refetch();
+    if (clientsQuery.isError) void clientsQuery.refetch();
+    if (rubricQuery.isError) void rubricQuery.refetch();
+  };
 
   return (
     <section className="stack studio-dashboard">
@@ -242,8 +248,10 @@ export default function Home(): ReactElement {
           <h1 className="page-title">Overview</h1>
           <p className="muted">A live view of your studio's projects and strategy runs.</p>
         </div>
-        <a href="#/new"><button className="primary">New run</button></a>
+        <a href="#/new" className="button-link primary">New run</a>
       </header>
+
+      {hasDashboardDataError && <div className="dashboard-data-warning" role="alert"><span>Some project details are unavailable. Your strategy runs are still shown.</span><button type="button" onClick={retryDashboardData}>Retry failed data</button></div>}
 
       <div className="dashboard-metrics">
         <DashboardMetric label="Projects" value={projectsQuery.data?.length ?? summary.projects} icon={FolderKanban} />
@@ -278,7 +286,7 @@ export default function Home(): ReactElement {
             </div>
             <a className="link" href="#/projects">All projects <span aria-hidden="true">→</span></a>
           </div>
-          {activeProjects === undefined ? <p className="muted">Loading project status…</p>
+          {activeProjects === undefined ? <p className="muted" role="status">{hasDashboardDataError ? 'Project status is temporarily unavailable.' : 'Loading project status…'}</p>
             : activeProjects.length === 0 ? <p className="muted">No active projects right now.</p>
               : <div className="dashboard-project-list">
                 {activeProjects.map((project) => (
@@ -386,7 +394,7 @@ export default function Home(): ReactElement {
               Create your first client and add a project — everything else, runs, brands,
               portals, hangs from that record.
             </p>
-            <a href="#/clients"><button className="primary">New client</button></a>
+            <a href="#/clients" className="button-link primary">New client</a>
           </div>
         ) : (
           <div className="empty">

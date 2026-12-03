@@ -48,7 +48,7 @@ export default function Brands(): ReactElement {
             unresolved. That is the point of it: a brand system a client works from should
             not carry findings nobody closed.
           </p>
-          <a href="#/"><button>See runs in progress</button></a>
+          <a href="#/" className="button-link">See runs in progress</a>
         </div>
       ) : (
         <table className="stacky">

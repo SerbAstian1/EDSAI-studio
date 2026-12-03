@@ -67,7 +67,7 @@ export default function FileLibrary(): ReactElement {
         <div className="empty">
           <p className="editorial">No files anywhere yet.</p>
           <p>Files are uploaded against a client. Open one and drop them in.</p>
-          <a href="#/clients"><button>Go to clients</button></a>
+          <a href="#/clients" className="button-link">Go to clients</a>
         </div>
       ) : (
         shelved.map(({ client, assets: mine, waiting: pending }) => (

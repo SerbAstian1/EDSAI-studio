@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, type Client } from '../../api.js';
 import DocumentShelf from '../../components/DocumentShelf.js';
 import DocumentLibrary from '../../components/DocumentLibrary.js';
+import { ErrorPanel } from '../../components/ErrorPanel.js';
 
 /**
  * The client's documents: the same eight the studio keeps, read-only, each
@@ -33,7 +34,9 @@ export default function DocumentsSection({ client }: { client: Client }): ReactE
         </p>
       </div>
       <DocumentShelf clientId={client.id} editable={false} />
-      <DocumentLibrary clientId={client.id} editable={false} assets={assets.data ?? []} />
+      {assets.error && <ErrorPanel title="Could not load your shared files" error={assets.error} onRetry={() => { void assets.refetch(); }} />}
+      {assets.isPending ? <p className="muted" role="status">Loading shared files…</p>
+        : assets.data && <DocumentLibrary clientId={client.id} editable={false} assets={assets.data} />}
     </section>
   );
 }

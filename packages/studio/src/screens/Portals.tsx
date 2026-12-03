@@ -76,7 +76,7 @@ export default function Portals(): ReactElement {
             them to make, no password to remember. Open a client and look under Portal
             access.
           </p>
-          <a href="#/clients"><button className="primary">Go to clients</button></a>
+          <a href="#/clients" className="button-link primary">Go to clients</a>
         </div>
       ) : (
         <table className="stacky">

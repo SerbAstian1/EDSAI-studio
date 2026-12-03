@@ -1,4 +1,4 @@
-const DITHER_TARGET = 'button:not([disabled]), .nav-item:not(.pending)';
+const DITHER_TARGET = 'button:not([disabled]), .button-link, .nav-item:not(.pending)';
 
 function targetFrom(eventTarget: EventTarget | null): HTMLElement | undefined {
   if (!(eventTarget instanceof Element)) return undefined;
