@@ -272,11 +272,12 @@ function useRoute(): Route {
       // content change inside a page, not a move between pages, and animating
       // it would put a transition on something a person thinks of as a filter.
       if (next.screen === route.screen) {
-        // Client sections share one route component and swap through the URL.
-        // Start each section at its own top; otherwise opening Brand Hub after
-        // a long client page inherits that page's scroll position.
         if (next.screen === 'client' && next.clientId === route.clientId && next.tab !== route.tab) {
-          scrollTo(0, 0);
+          void transitionTo(() => {
+            setRoute(next);
+            scrollTo(0, 0);
+          }, next, client);
+          return;
         }
         setRoute(next);
         return;
@@ -291,7 +292,7 @@ function useRoute(): Route {
     };
     addEventListener('hashchange', onChange);
     return () => removeEventListener('hashchange', onChange);
-  }, [route.screen, client]);
+  }, [route, client]);
 
   return route;
 }

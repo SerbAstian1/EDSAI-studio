@@ -431,6 +431,23 @@
 .bh-topbar-context span { font-size: 10px; }
 .bh-topbar-context strong { font-size: 14px; }
 .bh-access { padding: 6px 10px; border-radius: 7px; font-size: 12px; }
+.bh-preview-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 4px 9px 4px 11px;
+  border: 1px solid #454a43;
+  border-radius: 9px;
+  background: #222520;
+  color: var(--bh-text);
+  cursor: pointer;
+}
+.bh-preview-switch:hover { border-color: #777d70; background: #292d27; }
+.bh-preview-switch-copy { display: inline-flex; align-items: center; gap: 6px; color: #d4d6cc; font-size: 12px; }
+.bh-preview-switch-state { color: #f4a181; font-size: 11px; font-weight: 600; }
+.bh-preview-switch-track { position: relative; width: 32px; height: 19px; border-radius: 99px; background: var(--bh-orange); }
+.bh-preview-switch-track i { position: absolute; top: 2px; right: 2px; width: 15px; height: 15px; border-radius: 50%; background: #171916; }
 .bh-shell { grid-template-columns: 68px minmax(0, 1fr) 280px; }
 .bh-rail { gap: 8px; padding: 14px 8px; }
 .bh-rail-button { width: 52px; min-height: 52px; gap: 6px; border-radius: 9px; font-size: 11px; }
@@ -490,6 +507,8 @@
 }
 @media (max-width: 700px) {
   .bh-topbar { min-height: 52px; padding-inline: 10px; }
+  .bh-preview-switch { min-height: 34px; padding-inline: 8px; }
+  .bh-preview-switch-copy { display: none; }
   .bh-shell { grid-template-columns: 46px minmax(0, 1fr); }
   .bh-rail { gap: 5px; padding-inline: 3px; }
   .bh-rail-button { width: 40px; min-height: 46px; }

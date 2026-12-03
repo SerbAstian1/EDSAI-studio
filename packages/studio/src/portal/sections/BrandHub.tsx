@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUpRight, Layers, Palette, Sparkles, Type, LayoutDashboard, Shapes, FolderOpen, BookOpen } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, EyeOff, Layers, Palette, Sparkles, Type, LayoutDashboard, Shapes, FolderOpen, BookOpen } from 'lucide-react';
 import {
   api,
   type Asset,
@@ -116,8 +116,10 @@ function Brand({ values, client }: { values: BrandValue[]; client: Client }): Re
   );
 }
 
-export default function BrandHubSection({ client, canWrite, open }: {
+export default function BrandHubSection({ client, canWrite, open, onReturnToStudioSetup }: {
   client: Client; canWrite: boolean; open: (section: string) => void;
+  /** Only supplied by the studio's read-only "view as client" preview. */
+  onReturnToStudioSetup?: () => void;
 }): ReactElement {
   const queryClient = useQueryClient();
   const [selectedAsset, setSelectedAsset] = useState<Asset | undefined>();
@@ -200,6 +202,18 @@ export default function BrandHubSection({ client, canWrite, open }: {
         <span className="bh-app-mark" aria-hidden="true">E</span>
         <div className="bh-topbar-context"><span>BRAND HUB</span><strong>{client.name}</strong></div>
         <div className="bh-topbar-spacer" />
+        {onReturnToStudioSetup && <button
+          type="button"
+          className="bh-preview-switch"
+          aria-pressed="true"
+          aria-label="Turn off client preview and return to Brand Hub setup"
+          title="Turn off client preview and return to Brand Hub setup"
+          onClick={onReturnToStudioSetup}
+        >
+          <span className="bh-preview-switch-copy"><EyeOff size={14} aria-hidden="true" />Client preview</span>
+          <span className="bh-preview-switch-state">On</span>
+          <span className="bh-preview-switch-track" aria-hidden="true"><i /></span>
+        </button>}
         <span className={`bh-access${canWrite ? '' : ' is-view'}`}><i />{canWrite ? 'Editor access' : 'View only'}</span>
       </header>
 

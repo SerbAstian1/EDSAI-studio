@@ -437,7 +437,7 @@ export default function ClientDetail({ clientId, tab }: {
   clientId: string; tab: string | undefined;
 }): ReactElement {
   const queryClient = useQueryClient();
-  const { clientView } = useViewMode();
+  const { clientView, toggle: toggleClientView } = useViewMode();
   const { data, isPending, error, refetch } = useQuery({
     queryKey: ['client', clientId], queryFn: () => api.client(clientId),
   });
@@ -636,6 +636,7 @@ export default function ClientDetail({ clientId, tab }: {
             key={client.id}
             client={client}
             canWrite={false}
+            onReturnToStudioSetup={toggleClientView}
             open={(section) => {
               if (section === 'overview') location.hash = `#/clients/${clientId}`;
             }}
