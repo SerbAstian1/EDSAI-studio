@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Layers, Palette, Sparkles, Type, LayoutDashboard, Shapes, FolderOpen, BookOpen } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Layers, Palette, Sparkles, Type, LayoutDashboard, Shapes, FolderOpen, BookOpen } from 'lucide-react';
 import {
   api,
   type Asset,
@@ -104,7 +104,9 @@ function Brand({ values, client }: { values: BrandValue[]; client: Client }): Re
   );
 }
 
-export default function BrandHubSection({ client, canWrite }: { client: Client; canWrite: boolean }): ReactElement {
+export default function BrandHubSection({ client, canWrite, open }: {
+  client: Client; canWrite: boolean; open: (section: string) => void;
+}): ReactElement {
   const queryClient = useQueryClient();
   const [selectedAsset, setSelectedAsset] = useState<Asset | undefined>();
   const [room, setRoom] = useState<Room>('overview');
@@ -149,11 +151,7 @@ export default function BrandHubSection({ client, canWrite }: { client: Client; 
   if (editing) {
     const module = modules.find((m) => m.id === editing.toolId);
     return (
-      <section className="stack bh-workspace">
-        <div>
-          <p className="label mono">{module?.name ?? editing.toolId}</p>
-          <h1 className="display portal-page-title">{editing.project?.name ?? 'New design'}</h1>
-        </div>
+      <section className="bh-tool-host">
         {module && (
           <ToolHost
             toolId={editing.toolId}
@@ -171,15 +169,51 @@ export default function BrandHubSection({ client, canWrite }: { client: Client; 
     );
   }
 
+  const activeRoom = rooms.find((entry) => entry.id === room);
+  const roomDescription: Record<Room, string> = {
+    overview: 'A live workspace for your visual identity.',
+    brand: 'The colors, type, and rules behind your identity.',
+    assets: 'Approved files, ready to use in your designs.',
+    create: 'Start from your brand system and make something new.',
+    projects: 'Your saved designs, ready to reopen.',
+  };
+
   return (
-    <section className="stack bh-workspace">
-      <header className="bh-heading">
-        <div><p className="bh-kicker">{client.name} / BRAND HUB</p><h1>{room === 'overview' ? 'Your brand. All here.' : rooms.find((r) => r.id === room)?.label}</h1><p className="muted">{room === 'overview' ? 'Everything you need to create with confidence.' : 'Your brand system, assets, and approved tools.'}</p></div>
-        {canWrite && modules.length > 0 && <button type="button" className="primary" onClick={() => setRoom('create')}><Sparkles size={16} />Create with your brand</button>}
+    <section className="bh-app">
+      <header className="bh-topbar">
+        <button type="button" className="bh-portal-back" onClick={() => open('overview')} title="Back to client portal"><ArrowLeft size={15} /><span>Portal</span></button>
+        <span className="bh-topbar-divider" />
+        <span className="bh-app-mark" aria-hidden="true">E</span>
+        <div className="bh-topbar-context"><span>BRAND HUB</span><strong>{client.name}</strong></div>
+        <div className="bh-topbar-spacer" />
+        <span className={`bh-access${canWrite ? '' : ' is-view'}`}><i />{canWrite ? 'Editor access' : 'View only'}</span>
       </header>
-      <nav className="tabs bh-tabs" aria-label="Brand Hub">
-        {rooms.map((r) => <button key={r.id} type="button" className="tab" aria-current={room === r.id ? 'page' : undefined} onClick={() => setRoom(r.id)}><r.icon size={16} aria-hidden="true" />{r.label}</button>)}
-      </nav>
+
+      <div className="bh-shell">
+        <nav className="bh-rail" aria-label="Brand Hub tools">
+          {rooms.map((entry) => (
+            <button key={entry.id} type="button" className="bh-rail-button" aria-label={entry.label}
+              aria-current={room === entry.id ? 'page' : undefined} title={entry.label} onClick={() => setRoom(entry.id)}>
+              <entry.icon size={17} strokeWidth={1.8} aria-hidden="true" />
+              <span>{entry.label}</span>
+            </button>
+          ))}
+          <div className="bh-rail-spacer" />
+          <button type="button" className="bh-rail-button" aria-label="Return to portal overview" title="Return to portal overview" onClick={() => open('overview')}>
+            <ArrowUpRight size={16} aria-hidden="true" /><span>Portal</span>
+          </button>
+        </nav>
+
+        <main className="bh-main">
+          <header className="bh-room-head">
+            <div><p className="bh-kicker">{client.name} <span>/</span> {activeRoom?.label}</p>
+              <h1>{room === 'overview' ? 'Your creative workspace' : activeRoom?.label}</h1>
+              <p>{roomDescription[room]}</p>
+            </div>
+            {canWrite && modules.length > 0 && room !== 'create' && <button type="button" className="bh-primary" onClick={() => setRoom('create')}><Sparkles size={15} />New design</button>}
+          </header>
+
+          <div className="bh-room-content">
       {room === 'overview' && <HubOverview client={client} values={values.data ?? []} assets={approved} modules={modules} projects={projects.data ?? []} canWrite={canWrite} onRoom={setRoom} onTool={openTool} onAsset={setSelectedAsset} />}
 
       {room === 'brand' && (values.isPending ? <p className="muted">Loading…</p> : <Brand values={values.data ?? []} client={client} />)}
@@ -233,17 +267,23 @@ export default function BrandHubSection({ client, canWrite }: { client: Client; 
               </div>
             )
             : (
-              <table className="stacky">
-                <thead><tr><th>Design</th><th>Module</th><th>Last edited</th><th /></tr></thead>
-                <tbody>
-                  {(projects.data ?? []).map((p) => (
-                    <tr key={p.id}>
-                      <td data-label="Design"><button type="button" className="link" disabled={!canOpenHubTool(true, canWrite, modules, p.toolId)} onClick={() => openTool(p.toolId, p)}><strong>{p.name}</strong></button></td>
-                      <td className="muted" data-label="Module">{nameOf(p.toolId)}</td>
-                      <td className="muted" data-label="Last edited">{new Date(p.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</td>
-                      <td className="actions">
+              <div className="bh-project-grid">
+                {(projects.data ?? []).map((p) => {
+                  const Icon = moduleIcon(p.toolId);
+                  const openable = canOpenHubTool(true, canWrite, modules, p.toolId);
+                  return (
+                    <article className="bh-project-card" key={p.id}>
+                      <button type="button" className="bh-project-art" disabled={!openable} onClick={() => openTool(p.toolId, p)} aria-label={`Open ${p.name}`}>
+                        <span className="bh-project-art-mark"><Icon size={30} strokeWidth={1.3} /></span>
+                        <span className="bh-project-art-meta">{nameOf(p.toolId)}</span>
+                        <span className="bh-project-art-open">Open design <ArrowUpRight size={13} /></span>
+                      </button>
+                      <div className="bh-project-caption">
+                        <div><span className="bh-project-type">{nameOf(p.toolId)}</span><h2>{p.name}</h2>
+                          <span className="bh-project-date">Edited {new Date(p.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                        </div>
                         <OverflowMenu label={`Actions for ${p.name}`} items={[
-                          { label: 'Open', disabled: !canOpenHubTool(true, canWrite, modules, p.toolId), onSelect: () => openTool(p.toolId, p) },
+                          { label: 'Open', disabled: !openable, onSelect: () => openTool(p.toolId, p) },
                           { label: 'Delete', danger: true, disabled: !canWrite || remove.isPending,
                             onSelect: () => {
                               void requestConfirmation({
@@ -253,16 +293,40 @@ export default function BrandHubSection({ client, canWrite }: { client: Client; 
                               }).then((confirmed) => { if (confirmed) remove.mutate(p.id); });
                             } },
                         ]} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             )
       )}
       {remove.isError && <p role="alert">The design could not be deleted. Please try again.</p>}
+          </div>
+        </main>
+
+        <aside className="bh-inspector" aria-label="Workspace details">
+          <div className="bh-inspector-head"><span>Workspace</span><span className="bh-status-dot" /></div>
+          <div className="bh-inspector-identity">
+            <span className="bh-client-mark">{client.name.slice(0, 1).toUpperCase()}</span>
+            <div><strong>{client.name}</strong><span>{canWrite ? 'Brand editor' : 'Brand viewer'}</span></div>
+          </div>
+          <section className="bh-inspector-section">
+            <p className="bh-inspector-label">Workspace contents</p>
+            <div className="bh-inspector-stat"><span>Approved assets</span><strong>{approved.length}</strong></div>
+            <div className="bh-inspector-stat"><span>Brand colors</span><strong>{values.data?.filter((value) => value.kind === 'color').length ?? 0}</strong></div>
+            <div className="bh-inspector-stat"><span>Creative tools</span><strong>{modules.length}</strong></div>
+            <div className="bh-inspector-stat"><span>Saved projects</span><strong>{projects.data?.length ?? 0}</strong></div>
+          </section>
+          <section className="bh-inspector-section bh-inspector-note">
+            <span className="bh-inspector-label">Current room</span>
+            <strong>{activeRoom?.label}</strong>
+            <p>{roomDescription[room]}</p>
+          </section>
+          {selectedAsset && <div className="bh-inspector-selected"><span className="bh-inspector-label">Selected asset</span><strong>{selectedAsset.filename}</strong><span>{selectedAsset.kind}</span></div>}
+          <div className="bh-inspector-bottom"><span className="bh-status-dot" />Brand Hub active</div>
+        </aside>
+      </div>
       {selectedAsset && approved.some((a) => a.id === selectedAsset.id) && <AssetPreview asset={selectedAsset} onClose={() => setSelectedAsset(undefined)} />}
-      <footer className="bh-footer"><span>YOUR BRAND, WITH INTENTION.</span><span>{client.name} / EDSAI</span></footer>
     </section>
   );
 }
