@@ -1,6 +1,9 @@
 import { useState, type ReactElement } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Grid3x3, Power, Save } from 'lucide-react';
+import {
+  ArrowLeft, Boxes, Check, FileStack, Grid3x3, LayoutDashboard, Palette, Power,
+  Save, SlidersHorizontal, Sparkles,
+} from 'lucide-react';
 import {
   api,
   type BrandDna,
@@ -16,6 +19,7 @@ import BrandDnaEditor, { dnaDescribed } from '../components/BrandDnaEditor.js';
 import BrandModuleEditor, { moduleConfigOf } from '../components/BrandModuleEditor.js';
 import BrandRulesEditor from '../components/BrandRulesEditor.js';
 import { brandRulesOf, moduleIcon, servedByBrand } from '../components/brandModules.js';
+import './BrandHubAdmin.css';
 
 /**
  * The studio's side of a client's Brand Hub.
@@ -44,6 +48,15 @@ const STATUS: { id: BrandHubStatus; label: string; detail: string }[] = [
   { id: 'archived', label: 'Archived', detail: 'Closed. Kept for the record.' },
 ];
 
+type AdminPanel = 'overview' | 'identity' | 'modules' | 'rules' | 'projects';
+const PANELS: { id: AdminPanel; label: string; icon: typeof LayoutDashboard; hint: string }[] = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard, hint: 'Service and availability' },
+  { id: 'identity', label: 'Brand identity', icon: Palette, hint: 'Systems and direction' },
+  { id: 'modules', label: 'Creative tools', icon: Sparkles, hint: 'Client tools and presets' },
+  { id: 'rules', label: 'Brand rules', icon: SlidersHorizontal, hint: 'Allowed colors, type, and exports' },
+  { id: 'projects', label: 'Projects', icon: FileStack, hint: 'Preview tools and saved designs' },
+];
+
 /** The whole hub config as it stands, with the rules defaulted so a save is never partial. */
 function configOf(hub: { config?: Partial<BrandHubConfig> } | undefined): BrandHubConfig {
   return {
@@ -65,6 +78,7 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
   const assets = useQuery({ queryKey: ['assets', clientId], queryFn: () => api.assets(clientId) });
   const projects = useQuery({ queryKey: ['brand-projects', clientId], queryFn: () => api.brandProjects(clientId) });
   const [trying, setTrying] = useState<{ toolId: string; project?: BrandProject } | undefined>(undefined);
+  const [panel, setPanel] = useState<AdminPanel>('overview');
 
   const refresh = (): void => {
     void queryClient.invalidateQueries({ queryKey: ['brand-hub', clientId] });
@@ -77,19 +91,19 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
     onSuccess: refresh,
   });
 
-  if (hub.isPending) return <p className="muted">Loading Brand Hub…</p>;
+  if (hub.isPending) return <div className="bha-state" role="status">Opening Brand Hub workspace…</div>;
   if (hub.error || values.error || assets.error || projects.error) {
     return (
-      <ErrorPanel
-        title="Could not load the Brand Hub"
-        error={hub.error ?? values.error ?? assets.error ?? projects.error}
-        onRetry={() => {
-          void hub.refetch();
-          void values.refetch();
-          void assets.refetch();
-          void projects.refetch();
-        }}
-      />
+      <div className="bha-state"><ErrorPanel
+          title="Could not load the Brand Hub"
+          error={hub.error ?? values.error ?? assets.error ?? projects.error}
+          onRetry={() => {
+            void hub.refetch();
+            void values.refetch();
+            void assets.refetch();
+            void projects.refetch();
+          }}
+        /></div>
     );
   }
 
@@ -124,11 +138,9 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
   if (trying) {
     const module = modules.find((m) => m.id === trying.toolId);
     return (
-      <section className="stack">
-        <div className="row">
-          <h3 style={{ margin: 0 }}>{module?.name ?? trying.toolId} — as the client sees it</h3>
-          <span className="muted">Designs saved here appear in their Projects too.</span>
-        </div>
+      <section className="bha-preview">
+        <header className="bha-preview-head"><button type="button" onClick={() => setTrying(undefined)}><ArrowLeft size={14} /> Brand Hub</button>
+          <span>{module?.name ?? trying.toolId}</span><span className="bha-preview-context">Client preview · saves to their Projects</span></header>
         {module && (
           <ToolHost
             toolId={trying.toolId}
@@ -148,164 +160,185 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
 
   if (!record) {
     return (
-      <section className="stack">
-        <div className="row">
-          <h3 style={{ margin: 0 }}>Brand Hub</h3>
-          <span className="pill minor">not set up</span>
-        </div>
-        <div className="empty">
-          <p className="editorial">This client has no Brand Hub.</p>
-          <p>
-            A Brand Hub is the optional place a client keeps using the brand after handover —
-            the approved files, the system, and tools like Pattern Studio. Most clients do not
-            have one; set it up only for a client who bought it.
-          </p>
-          <button type="button" className="primary" disabled={busy}
-                  onClick={() => set.mutate({ status: 'draft', tools: [] })}>
-            <Power size={14} aria-hidden="true" /> Set up a Brand Hub
-          </button>
+      <section className="bha-start">
+        <header className="bha-top"><span className="bha-brandmark">E</span><strong>BRAND HUB <span>/</span> SETUP</strong><span className="bha-top-spacer" /><span className="bha-status-pill is-draft">Not set up</span></header>
+        <div className="bha-start-workarea">
+          <main className="bha-start-main">
+            <span className="bha-start-icon"><Boxes size={24} /></span>
+            <p className="bha-eyebrow">CLIENT WORKSPACE</p>
+            <h1>Give this brand a place to grow.</h1>
+            <p>A Brand Hub gives a client their approved identity, assets, and creative tools in one working space.</p>
+            <button type="button" className="bha-primary" disabled={busy} onClick={() => set.mutate({ status: 'draft', tools: [] })}>
+              <Power size={14} aria-hidden="true" /> Set up Brand Hub
+            </button>
+          </main>
+          <aside className="bha-start-inspector"><span className="bha-inspector-label">BEFORE YOU BEGIN</span>
+            <div><strong>Brand identity</strong><span>Describe the systems this brand uses.</span></div>
+            <div><strong>Creative tools</strong><span>Choose the tools that fit their service.</span></div>
+            <div><strong>Availability</strong><span>Keep it in draft until setup is ready.</span></div>
+          </aside>
         </div>
       </section>
     );
   }
 
+  const enabled = modules.filter((module) => record.tools.includes(module.id));
+  const titles: Record<AdminPanel, string> = {
+    overview: 'Hub overview', identity: 'Brand identity', modules: 'Creative tools', rules: 'Brand rules', projects: 'Design projects',
+  };
+  const descriptions: Record<AdminPanel, string> = {
+    overview: 'Manage this client’s service and launch state.',
+    identity: 'Describe the visual systems that shape the tools.',
+    modules: 'Choose what this client can use in their workspace.',
+    rules: 'Set the guardrails used by every creative tool.',
+    projects: 'Open saved work or preview tools as the client.',
+  };
+
   return (
-    <section className="stack">
-      <div className="row">
-        <h3 style={{ margin: 0 }}>Brand Hub</h3>
-        <span className={`pill ${record.status === 'active' ? 'pass' : 'minor'}`}>{record.status}</span>
-        <span className="muted mono" style={{ marginLeft: 'auto' }}>
-          {hub.data.approvedAssets ?? 0} approved files · {hub.data.brandValues ?? 0} brand values
-        </span>
+    <section className="bha">
+      <header className="bha-top">
+        <span className="bha-brandmark">E</span>
+        <div className="bha-breadcrumb"><span>CLIENT STUDIO</span><strong>Brand Hub <span>/</span> {titles[panel]}</strong></div>
+        <span className="bha-top-spacer" />
+        <span className={`bha-status-pill ${record.status === 'active' ? 'is-active' : 'is-draft'}`}><i />{record.status}</span>
+        <span className="bha-save-state" role="status">{busy ? <><Save size={12} /> Saving</> : <><Check size={12} /> Up to date</>}</span>
+      </header>
+
+      <div className="bha-workarea">
+        <nav className="bha-rail" aria-label="Brand Hub setup panels">
+          {PANELS.map((item) => (
+            <button key={item.id} type="button" className="bha-rail-button" aria-current={panel === item.id ? 'page' : undefined}
+              title={`${item.label} — ${item.hint}`} aria-label={item.label} onClick={() => setPanel(item.id)}>
+              <item.icon size={17} strokeWidth={1.8} /><span>{item.label}</span>
+            </button>
+          ))}
+          <div className="bha-rail-spacer" />
+          <span className="bha-rail-client" title={`Client ${clientId}`}>{clientId.slice(0, 1).toUpperCase()}</span>
+        </nav>
+
+        <main className="bha-main">
+          <header className="bha-panel-head">
+            <div><p className="bha-eyebrow">BRAND HUB / {titles[panel].toUpperCase()}</p><h1>{titles[panel]}</h1><p>{descriptions[panel]}</p></div>
+            {panel === 'projects' && <span className="bha-inline-meta">{projects.data?.length ?? 0} saved designs</span>}
+          </header>
+
+          <div className="bha-panel-content">
+            {panel === 'overview' && (
+              <div className="bha-overview-layout">
+                <section className="bha-service-panel">
+                  <div className="bha-service-intro"><span className="bha-section-kicker">SERVICE STATUS</span><h2>Brand Hub for this client</h2>
+                    <p>Control access to their brand workspace and the paid service entitlement.</p></div>
+                  <label className="bha-paid-toggle">
+                    <input type="checkbox" checked={record.paid} disabled={busy}
+                      onChange={(event) => set.mutate({ paid: event.currentTarget.checked })} />
+                    <span className="bha-toggle-copy"><strong>Paid service · always on</strong><small>Keep Brand Hub active while this client is entitled to it.</small></span>
+                    <span className="bha-toggle-track" aria-hidden="true" />
+                  </label>
+                  <div className="bha-availability"><span className="bha-section-kicker">AVAILABILITY</span>
+                    <div className="bha-status-options" role="radiogroup" aria-label="Brand Hub availability">
+                      {STATUS.map((status) => (
+                        <label key={status.id} className={record.status === status.id ? 'is-selected' : ''} title={status.detail}>
+                          <input type="radio" name="hub-status" value={status.id} checked={record.status === status.id}
+                            disabled={busy || record.paid} onChange={() => set.mutate({ status: status.id })} />
+                          <span>{status.label}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <p>{STATUS.find((status) => status.id === record.status)?.detail}</p>
+                  </div>
+                </section>
+
+                <section className="bha-quick-grid" aria-label="Brand Hub setup sections">
+                  {PANELS.slice(1).map((item) => {
+                    const Icon = item.icon;
+                    const count = item.id === 'identity' ? systems.length
+                      : item.id === 'modules' ? enabled.length
+                        : item.id === 'rules' ? rules.colors.length + rules.fonts.length + rules.exports.length
+                          : projects.data?.length ?? 0;
+                    const unit = item.id === 'identity' ? 'systems' : item.id === 'modules' ? 'enabled tools' : item.id === 'rules' ? 'rules' : 'designs';
+                    return <button key={item.id} type="button" className="bha-quick-card" onClick={() => setPanel(item.id)}>
+                      <span className="bha-quick-icon"><Icon size={17} /></span><span><strong>{item.label}</strong><small>{count} {unit}</small></span>
+                      <span className="bha-quick-arrow">↗</span>
+                    </button>;
+                  })}
+                </section>
+              </div>
+            )}
+
+            {panel === 'identity' && <div className="bha-editor-card"><BrandDnaEditor dna={dnaOf(record)} onChange={saveDna} disabled={busy} /></div>}
+
+            {panel === 'modules' && (
+              <div className="bha-module-workspace">
+                <div className="bha-module-intro"><div><span className="bha-section-kicker">AVAILABLE TOOLS</span><p>A tool builds on approved brand assets. Systems without a matching brand capability remain unavailable.</p></div>
+                  <span className="bha-count-chip">{enabled.length} / {modules.length} enabled</span></div>
+                <div className="bha-module-list">
+                  {modules.map((module) => {
+                    const Icon = moduleIcon(module.id);
+                    const gated = described && !module.enabled && !record.tools.includes(module.id);
+                    return (
+                      <article className={`bha-module-card${record.tools.includes(module.id) ? ' is-enabled' : ''}`} key={module.id}>
+                        <div className="bha-module-head"><span className="bha-module-icon"><Icon size={17} /></span>
+                          <div><h2>{module.name}</h2><p>{module.description}</p></div>
+                          <label className="bha-module-check" title={record.tools.includes(module.id) ? 'Disable tool' : 'Enable tool'}>
+                            <input type="checkbox" checked={record.tools.includes(module.id)} disabled={!module.available || busy} onChange={() => toggleTool(module.id)} />
+                            <span />
+                          </label>
+                        </div>
+                        {(gated || !module.available) && <p className="bha-module-warning">{!module.available ? 'This tool is not built yet.' : `Add ${module.capability} to Brand Identity to enable this tool.`}</p>}
+                        {module.available && record.tools.includes(module.id) && <BrandModuleEditor module={module}
+                          config={moduleConfigOf(config.modules, module.id)} onChange={(next) => saveModule(module.id, next)} disabled={busy} />}
+                      </article>
+                    );
+                  })}
+                </div>
+                {unserved > 0 && <p className="bha-note">{unserved} tool{unserved === 1 ? '' : 's'} need a matching system in Brand Identity.</p>}
+              </div>
+            )}
+
+            {panel === 'rules' && <div className="bha-editor-card"><BrandRulesEditor rules={rules} values={brandValues} onChange={saveRules} disabled={busy} /></div>}
+
+            {panel === 'projects' && (
+              <div className="bha-project-workspace">
+                <section className="bha-preview-tools"><span className="bha-section-kicker">CLIENT PREVIEW</span><h2>Try an enabled tool</h2>
+                  <div className="bha-preview-tool-grid">{served.filter((module) => module.available && record.tools.includes(module.id)).map((module) => {
+                    const Icon = moduleIcon(module.id);
+                    return <button key={module.id} type="button" onClick={() => setTrying({ toolId: module.id })}><Icon size={17} /><span>{module.name}</span><span className="bha-open-arrow">↗</span></button>;
+                  })}</div>
+                </section>
+                <section className="bha-saved-projects"><div className="bha-section-heading"><div><span className="bha-section-kicker">SAVED WORK</span><h2>Design projects</h2></div><span>{projects.data?.length ?? 0}</span></div>
+                  {(projects.data ?? []).length === 0 ? <div className="bha-empty-projects"><Grid3x3 size={21} /><p>No designs saved yet</p><small>Projects made in client preview appear here.</small></div> :
+                    <div className="bha-project-grid">{(projects.data ?? []).map((project) => {
+                      const Icon = moduleIcon(project.toolId);
+                      return <button key={project.id} type="button" className="bha-project-card" onClick={() => setTrying({ toolId: project.toolId, project })}>
+                        <span className="bha-project-thumb"><Icon size={23} /></span><span className="bha-project-copy"><strong>{project.name}</strong><small>{modules.find((module) => module.id === project.toolId)?.name ?? project.toolId}</small></span><span className="bha-project-date">{new Date(project.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+                      </button>;
+                    })}</div>}
+                </section>
+              </div>
+            )}
+          </div>
+        </main>
+
+        <aside className="bha-inspector" aria-label="Brand Hub details">
+          <div className="bha-inspector-head"><span>INSPECTOR</span><span className="bha-live-dot" /></div>
+          <section className="bha-inspector-card"><span className="bha-section-kicker">CLIENT ACCESS</span>
+            <div className="bha-inspector-status"><span className={`bha-status-light is-${record.status}`} /><strong>{record.status}</strong></div>
+            <p>{record.paid ? 'Included in paid service' : 'Manually controlled access'}</p>
+          </section>
+          <section className="bha-inspector-section"><span className="bha-section-kicker">WORKSPACE CONTENTS</span>
+            <div><span>Approved assets</span><strong>{hub.data.approvedAssets ?? 0}</strong></div>
+            <div><span>Brand values</span><strong>{hub.data.brandValues ?? 0}</strong></div>
+            <div><span>Enabled tools</span><strong>{enabled.length}</strong></div>
+            <div><span>Saved designs</span><strong>{projects.data?.length ?? 0}</strong></div>
+          </section>
+          <section className="bha-inspector-section"><span className="bha-section-kicker">BRAND SYSTEMS</span>
+            {systems.length ? systems.map((system) => <span className="bha-system-chip" key={system}>{system}</span>) : <p>No systems described yet.</p>}
+          </section>
+          <div className="bha-inspector-bottom"><span className="bha-live-dot" />Changes save automatically</div>
+        </aside>
       </div>
 
-      <div className="card stack">
-        <label className="choice">
-          <input
-            type="checkbox"
-            checked={record.paid}
-            disabled={busy}
-            onChange={(event) => set.mutate({ paid: event.currentTarget.checked })}
-          />
-          <span>
-            <strong>Paid Brand Hub service — always on</strong>
-            <span className="why">Keep this client's Brand Hub active as part of their paid service. Turn this off before suspending or closing the Hub.</span>
-          </span>
-        </label>
-        <span className="label">Availability</span>
-        {STATUS.map((s) => (
-          <label key={s.id} className="choice">
-            <input type="radio" name="hub-status" value={s.id} checked={record.status === s.id}
-                   disabled={busy || record.paid} onChange={() => set.mutate({ status: s.id })} />
-            <span><strong>{s.label}</strong><span className="why">{s.detail}</span></span>
-          </label>
-        ))}
-      </div>
-
-      {/* Step one: what the brand is. Everything below is a consequence of this. */}
-      <BrandDnaEditor dna={dnaOf(record)} onChange={saveDna} disabled={busy} />
-
-      {/* Step two: the modules the description bought, and what each lets a client do. */}
-      <div className="stack" style={{ gap: 8 }}>
-        <div className="row" style={{ flexWrap: 'wrap' }}>
-          <span className="label">Modules this client gets</span>
-          {described && <span className="pill minor">narrowed by the description above</span>}
-        </div>
-        <span className="muted" style={{ fontSize: 13 }}>
-          A tool makes variations of what you designed — it never draws. Pattern Studio works from
-          approved pattern, texture, illustration, icon or logo images; Illustration Builder from
-          approved illustration parts; the post and poster makers from approved template artwork,
-          photographs and logos. Colours and type follow the Brand tab and the rules below.
-        </span>
-        {modules.map((m) => {
-          const gated = described && !m.enabled && !record.tools.includes(m.id);
-          return (
-            <div key={m.id} className="stack" style={{ gap: 8 }}>
-              <label className="choice" style={{ opacity: m.available ? 1 : 0.6 }}>
-                <input
-                  type="checkbox"
-                  checked={record.tools.includes(m.id)}
-                  disabled={!m.available || busy}
-                  onChange={() => toggleTool(m.id)}
-                />
-                <span>
-                  <strong>{m.name}</strong>
-                  {!m.available && <span className="pill minor" style={{ marginLeft: 8 }}>not built yet</span>}
-                  {gated && <span className="pill minor" style={{ marginLeft: 8 }}>this brand has no {m.capability} yet</span>}
-                  <span className="why">{m.description}</span>
-                </span>
-              </label>
-              {m.available && record.tools.includes(m.id) && (
-                <BrandModuleEditor
-                  module={m}
-                  config={moduleConfigOf(config.modules, m.id)}
-                  onChange={(next) => saveModule(m.id, next)}
-                  disabled={busy}
-                />
-              )}
-            </div>
-          );
-        })}
-        {unserved > 0 && (
-          <span className="muted" style={{ fontSize: 12 }}>
-            {unserved} module{unserved === 1 ? '' : 's'} the brand does not have, and so cannot have. Tick the
-            matching system above to make {unserved === 1 ? 'it' : 'them'} available.
-          </span>
-        )}
-      </div>
-
-      {/* Step three: the floor under every module. */}
-      <BrandRulesEditor rules={rules} values={brandValues} onChange={saveRules} disabled={busy} />
-
-      <div className="card stack">
-        <div className="row" style={{ flexWrap: 'wrap' }}>
-          <span className="label">Try it as the client</span>
-          <span className="row" style={{ marginLeft: 'auto' }}>
-            {served
-              .filter((m) => m.available && record.tools.includes(m.id))
-              .map((m) => {
-                const Icon = moduleIcon(m.id);
-                return (
-                  <button key={m.id} type="button" onClick={() => setTrying({ toolId: m.id })}>
-                    <Icon size={14} aria-hidden="true" /> {m.name}
-                  </button>
-                );
-              })}
-          </span>
-        </div>
-        {(projects.data ?? []).length > 0 ? (
-          <table className="stacky">
-            <thead><tr><th>Design</th><th>Module</th><th>Made by</th><th>Last edited</th></tr></thead>
-            <tbody>
-              {(projects.data ?? []).map((p) => (
-                <tr key={p.id}>
-                  <td data-label="Design">
-                    <button type="button" className="link"
-                            onClick={() => setTrying({ toolId: p.toolId, project: p })}>
-                      <strong>{p.name}</strong>
-                    </button>
-                  </td>
-                  <td className="muted" data-label="Module">
-                    <Grid3x3 size={12} aria-hidden="true" /> {modules.find((m) => m.id === p.toolId)?.name ?? p.toolId}
-                  </td>
-                  <td className="muted mono" style={{ fontSize: 12 }} data-label="Made by">{p.createdBy}</td>
-                  <td className="muted" data-label="Last edited">
-                    {new Date(p.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className="muted" style={{ margin: 0 }}>No designs saved yet — by the client or by you.</p>
-        )}
-      </div>
-
-      {busy && (
-        <p className="muted row" style={{ justifyContent: 'center' }} aria-live="polite">
-          <Save size={13} aria-hidden="true" /> Saving…
-        </p>
-      )}
+      <footer className="bha-statusbar"><span><span className="bha-live-dot" />Brand Hub workspace</span><span>{enabled.length} tools enabled <i /> {hub.data.approvedAssets ?? 0} approved assets <i /> {hub.data.brandValues ?? 0} brand values</span></footer>
     </section>
   );
 }

@@ -516,8 +516,8 @@ export default function ClientDetail({ clientId, tab }: {
    * duplication the second rail exists to remove.
    */
   return (
-    <section className="stack">
-      <h2 className="page-title">{title}</h2>
+    <section className={`stack client-detail-screen${current === 'hub' ? ' client-detail-screen--hub' : ''}`}>
+      {current !== 'hub' && <h2 className="page-title">{title}</h2>}
 
       {current === 'dashboard' && (<>
       <div className="stat-row">
