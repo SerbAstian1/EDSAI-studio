@@ -35,7 +35,7 @@ import {
   figmaSource as parseFigmaSource,
   type FigmaAppConfig,
   BRAND_TOOLS, BrandDna, BrandHubConfig, BrandHubStatus, assetsInConfiguration, hubEnabled,
-  isBrandToolId, moduleAllowed, resolveModules,
+  isBrandToolId, moduleAllowed, canvasFormatAllowed, canvasDimensionsAllowed, resolveModules,
   BrandAsset,
   type BrandHub, type BrandProject, type BrandToolId,
   type AssetStore,
@@ -644,6 +644,9 @@ export class ApiServer {
     const referenced = assetsInConfiguration(tool.id, input.configuration);
     if (!referenced) {
       return { status: 400, body: { error: 'bad_request', message: `That is not a ${tool.name} configuration.` } };
+    }
+    if (tool.id === 'brand-canvas' && !canvasFormatAllowed(hub, input.configuration)) {
+      return { status: 400, body: { error: 'bad_request', message: 'That canvas format is not included in this Brand Hub.' } };
     }
     for (const assetId of referenced) {
       const asset = scoped.getAsset(assetId);
@@ -3425,6 +3428,12 @@ export class ApiServer {
           // does not offer cannot have produced something worth keeping.
           if (!moduleAllowed(scoped.getBrandHub(clientId), toolId, 'portal')) {
             send(res, 400, { error: 'bad_request', message: 'That tool is not offered in this Brand Hub.' });
+            return;
+          }
+          if (toolId === 'brand-canvas' && !canvasDimensionsAllowed(
+            scoped.getBrandHub(clientId), input.width ?? 0, input.height ?? 0,
+          )) {
+            send(res, 400, { error: 'bad_request', message: 'That canvas format is not included in this Brand Hub.' });
             return;
           }
           const design: BrandAsset = {

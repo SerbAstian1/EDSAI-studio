@@ -30,6 +30,10 @@ export interface ToolProps {
   project: import('../api.js').BrandProject | undefined;
   /** The resolved module, so a tool renders the controls the brand allows. */
   module: BrandModule;
+  /** Other enabled modules, used by the unified canvas to expose only paid formats. */
+  availableModules?: readonly BrandModule[];
+  /** The explicit canvas service unlocks every format; otherwise format-family modules gate sizes. */
+  allCanvasFormats?: boolean;
   /**
    * The hub's rules — the colour, type and export allowlists.
    *

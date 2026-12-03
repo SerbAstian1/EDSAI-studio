@@ -156,6 +156,8 @@ export default function BrandHubSection({ client, canWrite, open }: {
           <ToolHost
             toolId={editing.toolId}
             module={module}
+            availableModules={modules.filter((entry) => entry.enabled)}
+            allCanvasFormats={hub.data.hub?.tools.includes('brand-canvas') ?? false}
             rules={rules}
             clientId={client.id}
             assets={approved}
@@ -224,7 +226,7 @@ export default function BrandHubSection({ client, canWrite, open }: {
           {LAYERS.map((layer) => {
             // A half the studio gave this client no modules of is not shown at
             // all. An empty room with a heading over nothing reads as a fault.
-            const inLayer = modules.filter((m) => m.layer === layer.id);
+            const inLayer = modules.filter((m) => m.layer === layer.id && m.id !== 'social-post' && m.id !== 'poster');
             if (inLayer.length === 0) return null;
             return (
               <section key={layer.id} className="stack">
@@ -242,9 +244,9 @@ export default function BrandHubSection({ client, canWrite, open }: {
                               disabled={!ready || !canWrite}
                               onClick={() => openTool(m.id)}>
                         <Icon className="shelf-icon" size={22} strokeWidth={1.5} aria-hidden="true" />
-                        <span className="shelf-label">{m.name}</span>
+                        <span className="shelf-label">{m.id === 'brand-canvas' ? 'Design Studio' : m.name}</span>
                         <span className="shelf-meta">
-                          {!canWrite ? 'View only on this link' : ready ? m.description : waiting}
+                          {!canWrite ? 'View only on this link' : ready ? m.id === 'brand-canvas' ? 'Social posts, stories, posters, and more in one brand-aware editor.' : m.description : waiting}
                         </span>
                       </button>
                     );

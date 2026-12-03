@@ -44,13 +44,22 @@ const SCALES = [0.5, 1, 2, 3] as const;
 
 export function CreateSheet(props: {
   brand: TemplateBrand;
+  availableToolIds?: readonly string[];
+  allFormats?: boolean;
   onClose: () => void;
   onStart: (size: DesignSize, template: DesignTemplate) => void;
 }): ReactElement {
-  const { brand, onClose, onStart } = props;
-  const [size, setSize] = useState<DesignSize>(DESIGN_SIZES[0]!);
+  const { brand, availableToolIds = [], allFormats = true, onClose, onStart } = props;
+  const allowedGroups = new Set<DesignSize['group']>();
+  if (allFormats) DESIGN_SIZES.forEach((entry) => allowedGroups.add(entry.group));
+  else {
+    if (availableToolIds.includes('social-post')) allowedGroups.add('Social');
+    if (availableToolIds.includes('poster')) allowedGroups.add('Print');
+  }
+  const availableSizes = DESIGN_SIZES.filter((entry) => allowedGroups.has(entry.group));
+  const [size, setSize] = useState<DesignSize>(() => availableSizes[0] ?? DESIGN_SIZES[0]!);
   const [template, setTemplate] = useState<DesignTemplate>(DESIGN_TEMPLATES[0]!);
-  const groups = [...new Set(DESIGN_SIZES.map((entry) => entry.group))];
+  const groups = [...new Set(availableSizes.map((entry) => entry.group))];
 
   // A template names no files — see `templates.ts` — so the href function is
   // never called and the empty one is honest rather than a stub.
@@ -70,7 +79,7 @@ export function CreateSheet(props: {
             <div key={group} className="cv-create__group">
               <p className="cv-create__group-name">{group}</p>
               <div className="cv-create__size-grid">
-                {DESIGN_SIZES.filter((entry) => entry.group === group).map((entry) => (
+                {availableSizes.filter((entry) => entry.group === group).map((entry) => (
                   <button
                     key={entry.id}
                     type="button"

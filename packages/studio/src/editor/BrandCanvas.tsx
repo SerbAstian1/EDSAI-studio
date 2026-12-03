@@ -44,7 +44,7 @@ import { CreateSheet, ExportSheet } from './CanvasSheets.js';
  */
 
 export default function BrandCanvas(props: ToolProps): ReactElement {
-  const { clientId, assets, values, project, module, rules, onSaved, onClose } = props;
+  const { clientId, assets, values, project, module, rules, onSaved, onClose, availableModules = [], allCanvasFormats = false } = props;
   const queryClient = useQueryClient();
 
   /**
@@ -241,7 +241,13 @@ export default function BrandCanvas(props: ToolProps): ReactElement {
   // No sheet yet, or a saved design whose configuration is not a canvas: the
   // create sheet, rather than an empty artboard nobody can make anything of.
   if (!started) {
-    return <CreateSheet brand={brand} onClose={onClose} onStart={begin} />;
+    return <CreateSheet
+      brand={brand}
+      availableToolIds={availableModules.map((entry) => entry.id)}
+      allFormats={allCanvasFormats}
+      onClose={onClose}
+      onStart={begin}
+    />;
   }
 
   const canGroup = editor.selection.length > 1;

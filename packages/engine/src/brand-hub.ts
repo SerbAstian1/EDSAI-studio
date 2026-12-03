@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { assetsInDesign } from './brand-canvas.js';
+import { assetsInDesign, DesignDocument } from './brand-canvas.js';
 
 /**
  * Brand Hub: the optional place a client keeps *using* the brand.
@@ -302,7 +302,7 @@ export const BRAND_TOOLS = [
     ],
   },
   {
-    id: 'social-post', name: 'Social Post Maker',
+    id: 'social-post', name: 'Social formats',
     description: 'A square post: their words and picture on artwork you designed; type, colour and logo stay the brand’s.',
     available: true, layer: 'composer', capability: 'template',
     requires: ['template', 'logo', 'photography'], exports: ['png'],
@@ -317,7 +317,7 @@ export const BRAND_TOOLS = [
     ],
   },
   {
-    id: 'poster', name: 'Poster Maker',
+    id: 'poster', name: 'Print formats',
     description: 'A 2:3 poster from the same locked system, at print size.',
     available: true, layer: 'composer', capability: 'template',
     requires: ['template', 'logo', 'photography'], exports: ['png'],
@@ -737,9 +737,16 @@ export function resolveModules(
       exports: allowedExports(tool.id, config.rules),
       // A studio sees everything it could switch on; a client sees only what
       // is switched on, built, and backed by something in the brand.
+      // The client gets one Design Canvas for all composer formats. The
+      // individual social/poster switches remain the studio's service gates,
+      // but they open as format families inside the canvas rather than as
+      // separate editors. An explicitly enabled canvas still unlocks the full
+      // set of formats.
       enabled: audience === 'studio'
         ? enabled.has(tool.id)
-        : enabled.has(tool.id) && tool.available && servedByBrand,
+        : (tool.id === 'brand-canvas'
+          ? (enabled.has(tool.id) || enabled.has('social-post') || enabled.has('poster'))
+          : enabled.has(tool.id)) && tool.available && servedByBrand,
       parameters: tool.parameters,
       locked: lockedParams(tool.id, module),
       presets,
@@ -775,6 +782,26 @@ export function moduleAllowed(
   audience: BrandAudience,
 ): boolean {
   return resolveModules(hub, audience).some((module) => module.id === toolId);
+}
+
+/** Whether a saved canvas artboard belongs to a format family this hub offers. */
+export function canvasFormatAllowed(hub: BrandHub | undefined, configuration: unknown): boolean {
+  const parsed = DesignDocument.safeParse(configuration);
+  if (!parsed.success) return false;
+  const { width, height } = parsed.data.artboard;
+  return canvasDimensionsAllowed(hub, width, height);
+}
+
+/** The dimensions gate used for both saved artboards and exported files. */
+export function canvasDimensionsAllowed(hub: BrandHub | undefined, width: number, height: number): boolean {
+  if (hub?.tools.includes('brand-canvas')) return true;
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return false;
+  const ratio = Math.min(width, height) / Math.max(width, height);
+  const close = (target: number): boolean => Math.abs(ratio - target) < 0.012;
+  const social = hub?.tools.includes('social-post') === true;
+  const print = hub?.tools.includes('poster') === true;
+  return (social && [1, 0.8, 9 / 16, 16 / 9].some(close))
+    || (print && [2480 / 3508, 1748 / 2480, 2 / 3].some(close));
 }
 
 /* ---------------------------------------------------------- the asset pipeline */

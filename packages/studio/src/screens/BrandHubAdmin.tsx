@@ -145,6 +145,8 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
           <ToolHost
             toolId={trying.toolId}
             module={module}
+            availableModules={modules.filter((entry) => record?.tools.includes(entry.id))}
+            allCanvasFormats={record?.tools.includes('brand-canvas') ?? false}
             rules={rules}
             clientId={clientId}
             assets={approved}
@@ -300,7 +302,11 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
             {panel === 'projects' && (
               <div className="bha-project-workspace">
                 <section className="bha-preview-tools"><span className="bha-section-kicker">CLIENT PREVIEW</span><h2>Try an enabled tool</h2>
-                  <div className="bha-preview-tool-grid">{served.filter((module) => module.available && record.tools.includes(module.id)).map((module) => {
+                  <div className="bha-preview-tool-grid">{served.filter((module) => module.available && (
+                    module.id === 'brand-canvas'
+                      ? record.tools.includes('brand-canvas') || record.tools.includes('social-post') || record.tools.includes('poster')
+                      : record.tools.includes(module.id) && module.id !== 'social-post' && module.id !== 'poster'
+                  )).map((module) => {
                     const Icon = moduleIcon(module.id);
                     return <button key={module.id} type="button" onClick={() => setTrying({ toolId: module.id })}><Icon size={17} /><span>{module.name}</span><span className="bha-open-arrow">↗</span></button>;
                   })}</div>
