@@ -324,11 +324,14 @@ export default function BrandCanvas(props: ToolProps): ReactElement {
             <AssetPanel
               assets={assets}
               values={values}
+              availableToolIds={availableModules.map((entry) => entry.id)}
               tool={tool}
               onPlace={place}
               onAddText={() => addAtCentre('text')}
               onAddShape={() => addAtCentre('shape')}
-              lockedFor={(kind) => kind === 'text' && brand.typeLocked}
+              lockedFor={(kind) => (kind === 'text' && brand.typeLocked)
+                || ((kind === 'pattern' || kind === 'texture') && !availableModules.some((entry) => entry.id === 'pattern-studio'))
+                || (kind === 'illustration' && !availableModules.some((entry) => entry.id === 'illustration-builder'))}
             />
           </div>
           <div className="cv-left__layers">

@@ -721,6 +721,11 @@ export function resolveModules(
   const config = hub?.config ?? EMPTY_CONFIG;
   const dna = hub?.dna ?? EMPTY_DNA;
   const described = dnaDescribed(dna);
+  const brandCanvasEnabled = enabled.has('brand-canvas') || BRAND_TOOLS.some((tool) =>
+    tool.id !== 'brand-canvas'
+    && enabled.has(tool.id)
+    && tool.available
+    && (!described || dnaHas(dna, tool.capability)));
 
   const resolved: ResolvedModule[] = BRAND_TOOLS.map((tool, index) => {
     const module = config.modules[tool.id];
@@ -744,9 +749,9 @@ export function resolveModules(
       // set of formats.
       enabled: audience === 'studio'
         ? enabled.has(tool.id)
-        : (tool.id === 'brand-canvas'
-          ? (enabled.has(tool.id) || enabled.has('social-post') || enabled.has('poster'))
-          : enabled.has(tool.id)) && tool.available && servedByBrand,
+        : tool.id === 'brand-canvas'
+          ? brandCanvasEnabled && tool.available
+          : enabled.has(tool.id) && tool.available && servedByBrand,
       parameters: tool.parameters,
       locked: lockedParams(tool.id, module),
       presets,
@@ -798,10 +803,29 @@ export function canvasDimensionsAllowed(hub: BrandHub | undefined, width: number
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return false;
   const ratio = Math.min(width, height) / Math.max(width, height);
   const close = (target: number): boolean => Math.abs(ratio - target) < 0.012;
-  const social = hub?.tools.includes('social-post') === true;
-  const print = hub?.tools.includes('poster') === true;
+  const social = moduleAllowed(hub, 'social-post', 'portal');
+  const print = moduleAllowed(hub, 'poster', 'portal');
+  const assetLab = moduleAllowed(hub, 'pattern-studio', 'portal') || moduleAllowed(hub, 'illustration-builder', 'portal');
   return (social && [1, 0.8, 9 / 16, 16 / 9].some(close))
-    || (print && [2480 / 3508, 1748 / 2480, 2 / 3].some(close));
+    || (print && [2480 / 3508, 1748 / 2480, 2 / 3].some(close))
+    || (assetLab && close(1));
+}
+
+/**
+ * Pattern and illustration layers keep their original paid feature gates when
+ * they move into Design Studio. Ordinary text, shapes, logos, and photos are
+ * the shared canvas tools; specialized asset treatments require their module.
+ */
+export function canvasLayersAllowed(hub: BrandHub | undefined, configuration: unknown): boolean {
+  const parsed = DesignDocument.safeParse(configuration);
+  if (!parsed.success) return false;
+  const nodes = [
+    ...parsed.data.nodes,
+    ...(parsed.data.pages ?? []).flatMap((page) => page.nodes),
+  ];
+  return nodes.every((node) =>
+    (node.type !== 'pattern' && node.type !== 'texture' || moduleAllowed(hub, 'pattern-studio', 'portal'))
+    && (node.type !== 'illustration' || moduleAllowed(hub, 'illustration-builder', 'portal')));
 }
 
 /* ---------------------------------------------------------- the asset pipeline */

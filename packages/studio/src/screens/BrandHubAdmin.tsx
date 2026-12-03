@@ -145,7 +145,7 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
           <ToolHost
             toolId={trying.toolId}
             module={module}
-            availableModules={modules.filter((entry) => record?.tools.includes(entry.id))}
+            availableModules={served.filter((entry) => record?.tools.includes(entry.id))}
             allCanvasFormats={record?.tools.includes('brand-canvas') ?? false}
             rules={rules}
             clientId={clientId}
@@ -185,6 +185,7 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
   }
 
   const enabled = modules.filter((module) => record.tools.includes(module.id));
+  const designStudioServiceActive = served.some((module) => module.available && record.tools.includes(module.id));
   const titles: Record<AdminPanel, string> = {
     overview: 'Hub overview', identity: 'Brand identity', modules: 'Creative tools', rules: 'Brand rules', projects: 'Design projects',
   };
@@ -271,7 +272,7 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
 
             {panel === 'modules' && (
               <div className="bha-module-workspace">
-                <div className="bha-module-intro"><div><span className="bha-section-kicker">AVAILABLE TOOLS</span><p>A tool builds on approved brand assets. Systems without a matching brand capability remain unavailable.</p></div>
+                <div className="bha-module-intro"><div><span className="bha-section-kicker">DESIGN STUDIO ACCESS</span><p>Clients create in one editor. Enabled services unlock format families or specialized asset tools, guided by the brand identity.</p></div>
                   <span className="bha-count-chip">{enabled.length} / {modules.length} enabled</span></div>
                 <div className="bha-module-list">
                   {modules.map((module) => {
@@ -301,14 +302,10 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
 
             {panel === 'projects' && (
               <div className="bha-project-workspace">
-                <section className="bha-preview-tools"><span className="bha-section-kicker">CLIENT PREVIEW</span><h2>Try an enabled tool</h2>
-                  <div className="bha-preview-tool-grid">{served.filter((module) => module.available && (
-                    module.id === 'brand-canvas'
-                      ? record.tools.includes('brand-canvas') || record.tools.includes('social-post') || record.tools.includes('poster')
-                      : record.tools.includes(module.id) && module.id !== 'social-post' && module.id !== 'poster'
-                  )).map((module) => {
+                <section className="bha-preview-tools"><span className="bha-section-kicker">CLIENT PREVIEW</span><h2>Try Design Studio</h2>
+                  <div className="bha-preview-tool-grid">{modules.filter((module) => module.id === 'brand-canvas' && designStudioServiceActive).map((module) => {
                     const Icon = moduleIcon(module.id);
-                    return <button key={module.id} type="button" onClick={() => setTrying({ toolId: module.id })}><Icon size={17} /><span>{module.name}</span><span className="bha-open-arrow">↗</span></button>;
+                    return <button key={module.id} type="button" onClick={() => setTrying({ toolId: module.id })}><Icon size={17} /><span>Design Studio</span><span className="bha-open-arrow">↗</span></button>;
                   })}</div>
                 </section>
                 <section className="bha-saved-projects"><div className="bha-section-heading"><div><span className="bha-section-kicker">SAVED WORK</span><h2>Design projects</h2></div><span>{projects.data?.length ?? 0}</span></div>

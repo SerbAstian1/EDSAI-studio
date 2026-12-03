@@ -36,6 +36,8 @@ const SHELF_ICON: Record<string, typeof Sparkles> = {
 export interface AssetPanelProps {
   assets: readonly Asset[];
   values: readonly BrandValue[];
+  /** Entitlements for specialized design modes folded into the canvas. */
+  availableToolIds?: readonly string[];
   /** The stage's current tool, so the two quick actions show which one is armed. */
   tool: Tool;
   onPlace: (kind: CanvasNode['type'], asset: Asset) => void;
@@ -45,7 +47,7 @@ export interface AssetPanelProps {
 }
 
 export default function AssetPanel(props: AssetPanelProps): ReactElement {
-  const { assets, values, tool, onPlace, onAddText, onAddShape, lockedFor } = props;
+  const { assets, values, tool, onPlace, onAddText, onAddShape, lockedFor, availableToolIds = [] } = props;
   const [search, setSearch] = useState('');
 
   const shelves = useMemo(() => {
@@ -55,14 +57,17 @@ export default function AssetPanel(props: AssetPanelProps): ReactElement {
       || (asset.description ?? '').toLowerCase().includes(needle)
       || (asset.collection ?? '').toLowerCase().includes(needle);
     return SHELVES
+      .filter((shelf) => (shelf.kind !== 'illustration' || availableToolIds.includes('illustration-builder'))
+        && (shelf.kind !== 'pattern' && shelf.kind !== 'texture' || availableToolIds.includes('pattern-studio')))
       .map((shelf) => ({ ...shelf, files: assets.filter((a) => a.kind === shelf.kind && match(a)) }))
       .filter((shelf) => shelf.files.length > 0);
-  }, [assets, search]);
+  }, [assets, availableToolIds, search]);
 
   const colours = useMemo(() => brandColours(values), [values]);
   const fonts = useMemo(() => brandFonts(values), [values]);
   const others = useMemo(
-    () => assets.filter((a) => !SHELVES.some((s) => s.kind === a.kind) && isImageAsset(a)),
+    () => assets.filter((a) => !SHELVES.some((s) => s.kind === a.kind)
+      && isImageAsset(a)),
     [assets],
   );
 

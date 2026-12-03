@@ -226,7 +226,7 @@ export default function BrandHubSection({ client, canWrite, open }: {
           {LAYERS.map((layer) => {
             // A half the studio gave this client no modules of is not shown at
             // all. An empty room with a heading over nothing reads as a fault.
-            const inLayer = modules.filter((m) => m.layer === layer.id && m.id !== 'social-post' && m.id !== 'poster');
+            const inLayer = modules.filter((m) => m.layer === layer.id && m.id === 'brand-canvas');
             if (inLayer.length === 0) return null;
             return (
               <section key={layer.id} className="stack">
@@ -246,7 +246,7 @@ export default function BrandHubSection({ client, canWrite, open }: {
                         <Icon className="shelf-icon" size={22} strokeWidth={1.5} aria-hidden="true" />
                         <span className="shelf-label">{m.id === 'brand-canvas' ? 'Design Studio' : m.name}</span>
                         <span className="shelf-meta">
-                          {!canWrite ? 'View only on this link' : ready ? m.id === 'brand-canvas' ? 'Social posts, stories, posters, and more in one brand-aware editor.' : m.description : waiting}
+                          {!canWrite ? 'View only on this link' : ready ? m.id === 'brand-canvas' ? 'Create with approved logos, photos, patterns, and illustrations in one brand-aware editor.' : m.description : waiting}
                         </span>
                       </button>
                     );

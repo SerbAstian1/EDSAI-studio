@@ -50,13 +50,14 @@ export function CreateSheet(props: {
   onStart: (size: DesignSize, template: DesignTemplate) => void;
 }): ReactElement {
   const { brand, availableToolIds = [], allFormats = true, onClose, onStart } = props;
-  const allowedGroups = new Set<DesignSize['group']>();
-  if (allFormats) DESIGN_SIZES.forEach((entry) => allowedGroups.add(entry.group));
+  const allowedSizeIds = new Set<string>();
+  if (allFormats) DESIGN_SIZES.forEach((entry) => allowedSizeIds.add(entry.id));
   else {
-    if (availableToolIds.includes('social-post')) allowedGroups.add('Social');
-    if (availableToolIds.includes('poster')) allowedGroups.add('Print');
+    if (availableToolIds.includes('social-post')) DESIGN_SIZES.filter((entry) => entry.group === 'Social').forEach((entry) => allowedSizeIds.add(entry.id));
+    if (availableToolIds.includes('poster')) DESIGN_SIZES.filter((entry) => entry.group === 'Print').forEach((entry) => allowedSizeIds.add(entry.id));
+    if (availableToolIds.includes('pattern-studio') || availableToolIds.includes('illustration-builder')) allowedSizeIds.add('instagram-post');
   }
-  const availableSizes = DESIGN_SIZES.filter((entry) => allowedGroups.has(entry.group));
+  const availableSizes = DESIGN_SIZES.filter((entry) => allowedSizeIds.has(entry.id));
   const [size, setSize] = useState<DesignSize>(() => availableSizes[0] ?? DESIGN_SIZES[0]!);
   const [template, setTemplate] = useState<DesignTemplate>(DESIGN_TEMPLATES[0]!);
   const groups = [...new Set(availableSizes.map((entry) => entry.group))];

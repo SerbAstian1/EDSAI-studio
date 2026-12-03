@@ -17,10 +17,9 @@ export function HubOverview({ client, values, assets, modules, projects, canWrit
   const measured = colours.filter((v) => measurementState(v) !== 'unmeasured').length;
   const logo = assets.find((a) => a.kind === 'logo' && previewable(a));
   const recent = [...assets].sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt)).slice(0, 3);
-  // Legacy service ids are retained as server-side format entitlements and
-  // project history. Clients enter through one editor; its size picker narrows
-  // the formats to these enabled entitlements.
-  const clientTools = modules.filter((module) => module.id !== 'social-post' && module.id !== 'poster');
+  // Every creation workflow opens in the same editor. The enabled modules are
+  // passed through to its canvas as format and asset-treatment entitlements.
+  const clientTools = modules.filter((module) => module.id === 'brand-canvas');
   const clientToolCount = clientTools.length;
   return <div className="stack bh-overview">
     <div className="bh-overview-grid">
@@ -44,6 +43,6 @@ export function HubOverview({ client, values, assets, modules, projects, canWrit
     <div className="bh-section-title"><h2>Brand essentials <span className="bh-meta">{assets.length}</span></h2><button type="button" className="link" onClick={() => onRoom('assets')}>View all assets</button></div>
     {recent.length ? <div className="bh-assets">{recent.map((asset) => <AssetCard key={asset.id} asset={asset} onSelect={onAsset} />)}</div> : <div className="empty"><p>No approved assets yet. Your files will appear here when they are ready.</p></div>}
     <div className="bh-section-title"><h2>Your creative toolkit</h2><span className="bh-meta">Built around your brand.</span></div>
-    {clientTools.length ? <div className="bh-tool-list">{clientTools.map((module) => { const Icon = moduleIcon(module.id); const ready = moduleReady(module.id, assets); const unifiedCanvas = module.id === 'brand-canvas'; return <button key={module.id} type="button" className="bh-tool" disabled={!canWrite || !ready} onClick={() => onTool(module.id)}><span className="bh-tool-icon"><Icon size={24} /></span><span><strong>{unifiedCanvas ? 'Design Studio' : module.name}</strong><span className="bh-meta">{!canWrite ? 'View-only access on this link' : ready ? unifiedCanvas ? 'Create social posts, stories, posters, and more in one brand-aware editor.' : module.description : moduleWaiting(module.id, assets)}</span></span><span className="bh-tool-open">Open editor</span></button>; })}</div> : <div className="empty"><p>Your studio has not enabled any creative tools for this workspace.</p></div>}
+    {clientTools.length ? <div className="bh-tool-list">{clientTools.map((module) => { const Icon = moduleIcon(module.id); const ready = moduleReady(module.id, assets); const unifiedCanvas = module.id === 'brand-canvas'; return <button key={module.id} type="button" className="bh-tool" disabled={!canWrite || !ready} onClick={() => onTool(module.id)}><span className="bh-tool-icon"><Icon size={24} /></span><span><strong>{unifiedCanvas ? 'Design Studio' : module.name}</strong><span className="bh-meta">{!canWrite ? 'View-only access on this link' : ready ? unifiedCanvas ? 'Create with approved logos, photos, patterns, and illustrations in one brand-aware editor.' : module.description : moduleWaiting(module.id, assets)}</span></span><span className="bh-tool-open">Open editor</span></button>; })}</div> : <div className="empty"><p>Your studio has not enabled any creative tools for this workspace.</p></div>}
   </div>;
 }
