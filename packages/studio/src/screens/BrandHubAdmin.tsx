@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft, Boxes, Check, FileStack, Grid3x3, LayoutDashboard, Palette, Power,
+  ArrowLeft, Boxes, Check, Eye, FileStack, Grid3x3, LayoutDashboard, Palette, Power,
   Save, SlidersHorizontal, Sparkles,
 } from 'lucide-react';
 import {
@@ -73,7 +73,9 @@ function dnaOf(hub: { dna?: Partial<BrandDna> } | undefined): BrandDna {
   return { systems: hub?.dna?.systems ?? [], ...(note ? { note } : {}) };
 }
 
-export default function BrandHubAdmin({ clientId }: { clientId: string }): ReactElement {
+export default function BrandHubAdmin({ clientId, onPreview }: {
+  clientId: string; onPreview: () => void;
+}): ReactElement {
   const queryClient = useQueryClient();
   const hub = useQuery({ queryKey: ['brand-hub', clientId], queryFn: () => api.brandHub(clientId) });
   const values = useQuery({ queryKey: ['brand', clientId], queryFn: () => api.brand(clientId) });
@@ -205,6 +207,19 @@ export default function BrandHubAdmin({ clientId }: { clientId: string }): React
         <span className="bha-brandmark">E</span>
         <div className="bha-breadcrumb"><span>CLIENT STUDIO</span><strong>Brand Hub <span>/</span> {titles[panel]}</strong></div>
         <span className="bha-top-spacer" />
+        <button
+          type="button"
+          className="bha-preview-toggle"
+          aria-pressed="false"
+          aria-label="Turn on client preview"
+          title="Preview the client Brand Hub"
+          onClick={onPreview}
+        >
+          <Eye size={15} aria-hidden="true" />
+          <span>Client preview</span>
+          <strong>Off</strong>
+          <i aria-hidden="true"><b /></i>
+        </button>
         <span className={`bha-status-pill ${record.status === 'active' ? 'is-active' : 'is-draft'}`}><i />{record.status}</span>
         <span className={`bha-save-state${set.isError ? ' is-error' : ''}`} role="status">{busy ? <><Save size={12} /> Saving</> : set.isError ? 'Save failed' : <><Check size={12} /> Up to date</>}</span>
       </header>

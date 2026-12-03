@@ -641,7 +641,7 @@ export default function ClientDetail({ clientId, tab }: {
               if (section === 'overview') location.hash = `#/clients/${clientId}`;
             }}
           />
-        : <BrandHubAdmin clientId={clientId} />)}
+        : <BrandHubAdmin clientId={clientId} onPreview={toggleClientView} />)}
 
       {current === 'timeline' && <Milestones clientId={clientId} />}
 

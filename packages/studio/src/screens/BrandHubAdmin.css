@@ -269,6 +269,27 @@
 .bha-save-error span { font-size: 12px; }
 .bha-save-error button { min-height: 32px; padding: 0 10px; border: 1px solid #80503f; border-radius: 4px; background: #482a22; color: #ffe0d4; cursor: pointer; }
 .bha-save-error button:hover { border-color: #ff986c; background: #593126; }
+.bha-preview-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 9px 4px 11px;
+  border: 1px solid #454a43;
+  border-radius: 9px;
+  background: #222520;
+  color: #e5e7df;
+  cursor: pointer;
+}
+.bha-preview-toggle:hover { border-color: #777d70; background: #292d27; }
+.bha-preview-toggle > span { color: #d4d6cc; font-size: 12px; }
+.bha-preview-toggle > strong { color: #a6a99f; font-size: 11px; }
+.bha-preview-toggle > i { position: relative; width: 32px; height: 19px; border-radius: 99px; background: #54594f; }
+.bha-preview-toggle > i > b { position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #f0f0e9; transition: transform 150ms ease; }
+@media (max-width: 720px) {
+  .bha-preview-toggle { gap: 6px; min-height: 34px; padding-inline: 8px; }
+  .bha-preview-toggle > span { display: none; }
+}
 
 /* Responsive canvas: a fixed editor viewport is useful on desktop, but it
    creates two competing scroll areas once the client rails stack on a phone.
